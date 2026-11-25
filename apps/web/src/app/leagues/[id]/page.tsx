@@ -1,0 +1,120 @@
+import { skaterSeasonTable } from "@nhl/db";
+import { getLeagueView, isLeagueError, listInvites } from "@nhl/league";
+import { rankByFantasyPoints, SCORABLE_STATS, type ScorableStat } from "@nhl/stats";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { InvitePanel } from "@/components/league/InvitePanel";
+import { RenameTeam } from "@/components/league/RenameTeam";
+import { btnCls, cardCls } from "@/components/ui";
+import { seasonLabel } from "@/lib/db";
+import { skaterLine } from "@/lib/fantasy";
+import { requireDb } from "@/lib/leagues";
+import { requestOrigin, requireUser } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+async function loadView(id: string, userId: string) {
+  try {
+    return await getLeagueView(requireDb(), id, userId);
+  } catch (e) {
+    if (isLeagueError(e) && e.code === "not_found") notFound();
+    throw e;
+  }
+}
+
+export default async function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await requireUser(`/leagues/${id}`);
+  const db = requireDb();
+  const view = await loadView(id, user.id);
+  const { league, teams, permissions, scoring } = view;
+  const invites = permissions.manageInvites ? await listInvites(db, id, user.id) : [];
+  const rules = scoring?.rules ?? {};
+  const top = rankByFantasyPoints(
+    (await skaterSeasonTable(db, league.season)).map((r) => ({ ...r, line: skaterLine(r) })),
+    rules,
+  ).slice(0, 25);
+  const commissioner = view.members.find((m) => m.role === "commissioner");
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{league.name}</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {seasonLabel(league.season)} · {teams.length}/{league.settings.maxTeams} teams · Commissioner: {commissioner?.name ?? "–"}
+          </p>
+        </div>
+        {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>League settings &amp; scoring</Link>}
+      </header>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className={cardCls}>
+          <h2 className="mb-3 font-semibold">Teams</h2>
+          <ol className="space-y-2 text-sm">
+            {teams.map((t, i) => (
+              <li key={t.id} className="flex items-baseline gap-3">
+                <span className="num w-5 text-[var(--text-secondary)]">{i + 1}</span>
+                <span className="flex-1">
+                  {t.mine ? <RenameTeam leagueId={id} teamId={t.id} name={t.name} /> : t.name}
+                  <span className="block text-xs text-[var(--text-secondary)]">{t.managerName ?? "No manager"}{t.mine ? " (you)" : ""}</span>
+                </span>
+              </li>
+            ))}
+            {Array.from({ length: league.settings.maxTeams - teams.length }, (_, i) => (
+              <li key={`open-${i}`} className="flex gap-3 text-[var(--text-secondary)]">
+                <span className="num w-5">{teams.length + i + 1}</span><span>Open spot</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={cardCls}>
+          <h2 className="mb-1 font-semibold">Scoring</h2>
+          <p className="mb-3 text-xs text-[var(--text-secondary)]">
+            In effect since {scoring?.effectiveFrom ?? "–"}
+            {view.scoringVersions.length > 1 ? ` · ${view.scoringVersions.length} versions this season` : ""}
+          </p>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+            {(Object.keys(SCORABLE_STATS) as ScorableStat[]).filter((k) => rules[k] !== undefined).map((k) => [k, rules[k]!] as const).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-2">
+                <dt>{SCORABLE_STATS[k]}</dt>
+                <dd className="num">{v > 0 ? `+${v}` : v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+
+      {permissions.manageInvites && (
+        <section className={cardCls}>
+          <h2 className="mb-3 font-semibold">Invite friends</h2>
+          <InvitePanel leagueId={id} origin={await requestOrigin()} invites={invites} full={teams.length >= league.settings.maxTeams} />
+        </section>
+      )}
+
+      <section className={cardCls}>
+        <h2 className="mb-1 font-semibold">Top skaters with this league&apos;s scoring</h2>
+        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date. Rosters and the draft come next, so this is every NHL skater for now.</p>
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--text-secondary)]">
+            <tr><th className="py-1 font-normal">#</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
+          </thead>
+          <tbody>
+            {top.map((r) => (
+              <tr key={r.playerId} className="border-t border-[var(--grid)]">
+                <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
+                <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
+                <td>{r.position}</td>
+                <td>{r.team ?? "–"}</td>
+                <td className="num text-right">{r.gp}</td>
+                <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>
+                <td className="num text-right">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
