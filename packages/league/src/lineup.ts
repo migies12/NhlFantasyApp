@@ -140,11 +140,22 @@ export function optimizeDay(
       free[slot]--;
     }
   }
-  for (const id of open.filter((x) => !out.has(x))) {
-    const slot: RosterSlot | undefined = free.BN > 0 ? "BN" : eligibleSlots(pos(id)).find((s) => free[s] > 0);
-    const s = slot ?? "BN";
+  // Idle players: first place them so everyone fits (own slot, UTIL, bench), then move as many as the
+  // bench holds onto it. Benching first could leave a player with no spot while a slot he fits sits empty.
+  const idle = open.filter((x) => !out.has(x));
+  const { placed } = placePlayers({ ...free, IR: 0 }, idle.map(pos));
+  idle.forEach((id, i) => {
+    const s = placed[i] ?? "BN"; // over the limit: flagged by validateLineup
     out.set(id, s);
     free[s]--;
+  });
+  for (const id of idle) {
+    const s = out.get(id)!;
+    if (s !== "BN" && free.BN > 0) {
+      out.set(id, "BN");
+      free.BN--;
+      free[s]++;
+    }
   }
   return roster.map((r) => ({ playerId: r.playerId, slot: out.get(r.playerId)! }));
 }

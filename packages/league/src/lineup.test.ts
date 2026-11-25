@@ -139,6 +139,16 @@ describe("optimizeDay", () => {
     expect(next.find((a) => a.playerId === 3)!.slot).toBe("BN"); // no game
     expect(() => validateLineup(roster, next, s)).not.toThrow();
   });
+  it("keeps a full bench for players who have nowhere else to go", () => {
+    // Three idle centres and an idle defenceman, one bench spot: the D takes his own open slot.
+    const slots: RosterSlots = { C: 1, LW: 0, RW: 0, D: 1, UTIL: 1, G: 0, BN: 1, IR: 0 };
+    const r = [
+      { playerId: 10, position: "D" }, { playerId: 11, position: "C" }, { playerId: 12, position: "C" }, { playerId: 13, position: "C" },
+    ] as typeof roster;
+    const next = optimizeDay(r, [], slots, new Set(), new Set(), () => 1);
+    expect(() => validateLineup(r, next, slots)).not.toThrow();
+    expect(next.find((a) => a.playerId === 10)!.slot).toBe("D");
+  });
   it("never moves locked players", () => {
     const next = optimizeDay(roster, cur, s, new Set([6]), new Set([2]), value);
     expect(next.find((a) => a.playerId === 2)!.slot).toBe("UTIL");

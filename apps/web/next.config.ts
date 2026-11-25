@@ -11,7 +11,7 @@ try {
 
 const config: NextConfig = {
   // Internal workspace packages ship TypeScript source.
-  transpilePackages: ["@nhl/api", "@nhl/db", "@nhl/league", "@nhl/stats"],
+  transpilePackages: ["@nhl/api", "@nhl/db", "@nhl/league", "@nhl/stats", "@nhl/sandbox"],
   serverExternalPackages: ["postgres"],
 };
 

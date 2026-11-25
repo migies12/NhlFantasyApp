@@ -14,6 +14,7 @@
     "@nhl/api": "workspace:*",
     "@nhl/db": "workspace:*",
     "@nhl/league": "workspace:*",
+    "@nhl/sandbox": "workspace:*",
     "@nhl/stats": "workspace:*",
     "better-auth": "^1.7.28",
     "next": "^16.4.6",

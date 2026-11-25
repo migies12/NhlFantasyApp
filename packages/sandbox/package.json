@@ -1,0 +1,29 @@
+{
+  "name": "@nhl/sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./config": "./src/config.ts"
+  },
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nhl/api": "workspace:*",
+    "@nhl/db": "workspace:*",
+    "@nhl/league": "workspace:*",
+    "better-auth": "^1.7.28",
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2",
+    "typescript": "~5.9.3",
+    "@types/node": "^22"
+  }
+}

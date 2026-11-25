@@ -3,6 +3,7 @@ import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { NavLink } from "@/components/NavLink";
+import { SandboxBar } from "@/components/SandboxBar";
 import { SignOutButton } from "@/components/UserMenu";
 import { Wordmark } from "@/components/Wordmark";
 import { getUser } from "@/lib/session";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </span>
           </nav>
         </header>
+        <SandboxBar />
         <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
         <footer className="mx-auto max-w-7xl border-t border-[var(--grid)] px-4 py-6 text-xs text-[var(--text-secondary)]">
           Data: NHL (unofficial API). Expected-goals data, when added, from MoneyPuck.com. Personal, non-commercial use.

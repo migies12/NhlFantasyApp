@@ -57,6 +57,9 @@ importers:
       '@nhl/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@nhl/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
       '@nhl/stats':
         specifier: workspace:*
         version: link:../../packages/stats
@@ -153,6 +156,40 @@ importers:
 
   packages/nhl-api:
     devDependencies:
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/sandbox:
+    dependencies:
+      '@nhl/api':
+        specifier: workspace:*
+        version: link:../nhl-api
+      '@nhl/db':
+        specifier: workspace:*
+        version: link:../db
+      '@nhl/league':
+        specifier: workspace:*
+        version: link:../league
+      better-auth:
+        specifier: ^1.7.28
+        version: 1.7.28(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.6.0)(kysely@0.29.9)(postgres@3.4.9))(next@16.4.6(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@22.20.7)(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(kysely@0.29.9)(postgres@3.4.9)
+      postgres:
+        specifier: ^3.4.7
+        version: 3.4.9
+    devDependencies:
+      '@types/node':
+        specifier: ^22
+        version: 22.20.7
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
