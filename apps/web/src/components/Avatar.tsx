@@ -8,7 +8,7 @@ export function Avatar({ name, src, accent, size = 32 }: { name: string; src?: s
     return <img src={src} alt="" width={size} height={size} style={style} className="shrink-0 rounded-full object-cover" />;
   }
   return (
-    <span aria-hidden style={{ ...style, background: accent ?? "var(--series-1)" }} className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white">
+    <span aria-hidden style={{ ...style, background: accent ?? "var(--action)" }} className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white">
       {initials(name)}
     </span>
   );

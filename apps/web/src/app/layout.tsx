@@ -21,16 +21,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-30 bg-[var(--navy)] shadow-sm">
-          <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4">
+        <header className="sticky top-0 z-30 border-b border-white/8 bg-[var(--header)]">
+          <nav className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center gap-x-6 px-4">
             <Wordmark />
-            <span className="flex items-center gap-5 overflow-x-auto">
+            <span className="-mx-1 flex items-center gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
               <NavLink href="/">Players</NavLink>
               <NavLink href="/teams">Teams</NavLink>
               <NavLink href="/fantasy">Fantasy scoring</NavLink>
               <NavLink href="/leagues">Leagues</NavLink>
             </span>
-            <span className="ml-auto flex items-center gap-4 text-sm text-white/80 [&_button]:text-white/80 [&_button:hover]:text-white">
+            <span className="ml-auto flex items-center gap-4 text-sm font-medium text-white/80 [&_button]:text-white/60 [&_button:hover]:text-white">
               {user ? (
                 <>
                   <Link href="/profile" className="flex items-center gap-2 hover:text-white" title="Edit your profile">
@@ -40,11 +40,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <SignOutButton />
                 </>
               ) : (
-                <Link href="/sign-in" className="rounded-md border border-white/25 px-3 py-1.5 text-white hover:border-white/60">Sign in</Link>
+                <Link href="/sign-in" className="rounded-full bg-[var(--action)] px-4 py-1.5 font-semibold text-white hover:bg-[var(--action-hover)]">Sign in</Link>
               )}
             </span>
           </nav>
-          <div className="rink-strip" aria-hidden="true" />
         </header>
         <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
         <footer className="mx-auto max-w-7xl border-t border-[var(--grid)] px-4 py-6 text-xs text-[var(--text-secondary)]">

@@ -14,7 +14,7 @@ export default async function LeaguesPage() {
   return (
     <div className="max-w-3xl space-y-8">
       <section>
-        <div className="mb-3 flex items-baseline justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Your leagues</h1><Link href="/profile" className="text-sm underline">Edit your profile</Link></div>
+        <div className="mb-3 flex items-baseline justify-between gap-3"><h1 className="page-title">Your leagues</h1><Link href="/profile" className="link text-sm font-semibold">Edit your profile</Link></div>
         {leagues.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">You&apos;re not in a league yet. Create one below, or open an invite link a friend sent you.</p>
         ) : (
@@ -33,7 +33,7 @@ export default async function LeaguesPage() {
         )}
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 text-lg font-semibold">Create a league</h2>
+        <h2 className="section-title mb-3">Create a league</h2>
         <CreateLeagueForm defaultTeamName={`${user.name.split(" ")[0]}'s Team`} />
       </section>
     </div>

@@ -14,7 +14,7 @@ type T = NonNullable<PlayoffsView["champion"]>;
 function TeamLine({ t, pts, won }: { t: T | null; pts?: number; won?: boolean }) {
   if (!t) return <div className="flex h-9 items-center text-sm text-[var(--text-secondary)]">To be decided</div>;
   return (
-    <div className={`flex h-9 items-center gap-2 ${won ? "font-bold" : ""} ${t.mine ? "text-[var(--series-1)]" : ""}`}>
+    <div className={`flex h-9 items-center gap-2 ${won ? "font-bold" : ""} ${t.mine ? "text-[var(--action)]" : ""}`}>
       <span className="w-5 text-right text-xs text-[var(--text-secondary)]">{t.seed}</span>
       <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} size={24} />
       <span className="flex-1 truncate">{t.name}</span>
@@ -62,7 +62,6 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-5">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← League</Link>
         <h1 className="page-title">Playoffs</h1>
         <p className="lede mt-1 text-sm">
           {p.playoffTeams === 0
@@ -71,7 +70,7 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
         </p>
       </div>
       {p.champion && (
-        <section className={`${cardCls} flex items-center gap-4 border-2 border-[var(--series-1)]`}>
+        <section className={`${cardCls} flex items-center gap-4 border-2 border-[var(--action)]`}>
           <span className="text-4xl" aria-hidden>🏆</span>
           <TeamLogo name={p.champion.name} abbrev={p.champion.abbrev} src={p.champion.logoUrl} size={56} />
           <div>
@@ -82,7 +81,7 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
       )}
       {p.playoffTeams > 0 && p.rounds[0]?.slots.every((x) => "pending" in x || "bye" in x) && (
         <section className={cardCls}>
-          <h2 className="mb-2 font-semibold">If the season ended today</h2>
+          <h2 className="section-title mb-2">If the season ended today</h2>
           <ol className="grid gap-1 sm:grid-cols-2">
             {p.seeds.map((x) => <li key={x.seed}><TeamLine t={x.team} /></li>)}
           </ol>
@@ -92,7 +91,7 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
         <div className="flex gap-8 overflow-x-auto pb-2">
           {p.rounds.map((r) => (
             <div key={r.round} className="flex shrink-0 flex-col justify-around gap-4">
-              <h2 className="font-display text-lg font-semibold">{r.name}</h2>
+              <h2 className="section-title">{r.name}</h2>
               {r.slots.map((s) => <SlotCard key={s.slot} leagueId={id} s={s} />)}
               {r.round === p.rounds.length && p.thirdPlace && <SlotCard leagueId={id} s={p.thirdPlace} label="Third place" />}
             </div>

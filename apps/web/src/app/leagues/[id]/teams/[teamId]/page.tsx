@@ -26,11 +26,10 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {r.league.name}</Link>
         <div className="mt-1 flex flex-wrap items-center gap-4">
           <TeamLogo name={r.team.name} abbrev={r.team.abbrev} src={r.team.logoUrl} accent={manager?.accentColor} size={64} />
           <div className="flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{r.team.name}{r.team.abbrev ? <span className="ml-2 text-base font-normal text-[var(--text-secondary)]">{r.team.abbrev}</span> : null}</h1>
+            <h1 className="page-title">{r.team.name}{r.team.abbrev ? <span className="ml-2 text-base font-normal text-[var(--text-secondary)]">{r.team.abbrev}</span> : null}</h1>
             {r.team.motto && <p className="text-sm italic">&ldquo;{r.team.motto}&rdquo;</p>}
             {manager && (
               <p className="mt-1 flex items-center gap-2 text-sm text-[var(--text-secondary)]">

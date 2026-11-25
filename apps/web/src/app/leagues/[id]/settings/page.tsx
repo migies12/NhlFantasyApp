@@ -23,15 +23,14 @@ export default async function LeagueSettingsPage({ params }: { params: Promise<{
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {league.name}</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">League settings</h1>
+        <h1 className="page-title">League settings</h1>
       </div>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">League</h2>
+        <h2 className="section-title mb-3">League</h2>
         <SettingsForm leagueId={id} name={league.name} settings={league.settings} teamCount={view.teams.length} />
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Scoring</h2>
+        <h2 className="section-title mb-3">Scoring</h2>
         <ScoringEditor leagueId={id} rules={view.scoring?.rules ?? {}} inSetup={league.status === "setup"} />
       </section>
     </div>

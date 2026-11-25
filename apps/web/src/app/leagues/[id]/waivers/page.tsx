@@ -21,8 +21,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← League</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Waivers</h1>
+        <h1 className="page-title">Waivers</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Dropped players stay on waivers for {o.periodDays} day{o.periodDays === 1 ? "" : "s"}. When they clear, the team highest in the order gets them and moves to the back.{" "}
           <Link href={`/leagues/${id}/players`} className="underline">Find players</Link>
@@ -30,13 +29,13 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <section className={cardCls}>
-          <h2 className="mb-2 font-semibold">Waiver order</h2>
+          <h2 className="section-title mb-2">Waiver order</h2>
           <ol className="space-y-1 text-sm">
             {o.order.map((t, i) => <li key={t.id} className={t.id === o.myTeamId ? "font-medium" : ""}><span className="num mr-2 text-[var(--text-secondary)]">{i + 1}</span>{t.name}{t.id === o.myTeamId ? " (you)" : ""}</li>)}
           </ol>
         </section>
         <section className={cardCls}>
-          <h2 className="mb-2 font-semibold">On waivers now</h2>
+          <h2 className="section-title mb-2">On waivers now</h2>
           {o.open.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">Nobody.</p> : (
             <ul className="space-y-1 text-sm">
               {o.open.map((w) => <li key={w.playerId}>{w.name} <span className="text-[var(--text-secondary)]">({w.position}, {w.team ?? "–"}) clears {when(w.clearsAt)}</span></li>)}
@@ -46,7 +45,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
       </div>
       {o.myTeamId && (
         <section className={cardCls}>
-          <h2 className="mb-2 font-semibold">My claims</h2>
+          <h2 className="section-title mb-2">My claims</h2>
           {o.claims.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">No claims yet.</p> : (
             <table className="w-full text-sm">
               <tbody>
@@ -64,7 +63,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
         </section>
       )}
       <section className={cardCls}>
-        <h2 className="mb-2 font-semibold">Recent moves</h2>
+        <h2 className="section-title mb-2">Recent moves</h2>
         {o.moves.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">No moves yet.</p> : (
           <ul className="space-y-1 text-sm">
             {o.moves.map((m, i) => (

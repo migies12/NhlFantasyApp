@@ -16,7 +16,7 @@ export function StandingsTable({ leagueId, data }: { leagueId: string; data: Sta
         </thead>
         <tbody>
           {data.rows.map((r) => (
-            <tr key={r.teamId} className={r.rank === data.playoffTeams ? "[&>td]:border-b-2 [&>td]:border-b-[var(--series-1)]" : ""}>
+            <tr key={r.teamId} className={r.rank === data.playoffTeams ? "[&>td]:border-b-2 [&>td]:border-b-[var(--action)]" : ""}>
               <td className="r text-[var(--text-secondary)]">{r.rank}</td>
               <td>
                 <Link href={`/leagues/${leagueId}/teams/${r.teamId}`} className="flex items-center gap-2.5 hover:underline">

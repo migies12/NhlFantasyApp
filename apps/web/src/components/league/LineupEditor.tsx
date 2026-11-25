@@ -83,7 +83,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
         <Link href={`${basePath}?day=${shift(view.day, -1)}`} className={btnCls} aria-label="Previous day">←</Link>
         <span className="min-w-28 text-center font-display text-lg font-semibold">{dayLabel(view.day, view.today)}</span>
         <Link href={`${basePath}?day=${shift(view.day, 1)}`} className={btnCls} aria-label="Next day">→</Link>
-        {view.day !== view.today && <Link href={basePath} className="text-sm underline">Today</Link>}
+        {view.day !== view.today && <Link href={basePath} className="link text-sm font-semibold">Today</Link>}
         {view.editable && (
           <span className="ml-auto flex gap-2">
             <button disabled={busy} onClick={startActive} className={btnCls}>Start active players</button>

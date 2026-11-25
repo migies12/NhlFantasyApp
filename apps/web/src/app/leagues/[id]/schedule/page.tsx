@@ -22,7 +22,6 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   return (
     <div className="max-w-5xl space-y-5">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {s.leagueName}</Link>
         <h1 className="page-title">Schedule</h1>
         <p className="lede mt-1 text-sm">
           {s.weeks.length === 0
@@ -33,7 +32,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
 
       {s.canManage && !s.started && (
         <section className={cardCls}>
-          <h2 className="mb-3 font-semibold">Commissioner</h2>
+          <h2 className="section-title mb-3">Commissioner</h2>
           {s.status === "active" ? (
             <ScheduleControls leagueId={id} hasSchedule={s.weeks.length > 0} defaultStart={s.weeks[0]?.start ?? addDaysIso(isoDay(new Date()), 1)} />
           ) : (
@@ -44,11 +43,11 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
 
       <div className="grid gap-4 md:grid-cols-2">
         {s.weeks.map((w) => (
-          <section key={w.week} className={`${cardCls} ${w.week === s.currentWeek ? "ring-2 ring-[var(--series-1)]" : ""}`}>
+          <section key={w.week} className={`${cardCls} ${w.week === s.currentWeek ? "ring-2 ring-[var(--action)]" : ""}`}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h2 className="font-semibold">
+              <h2 className="section-title">
                 {w.kind === "playoff" ? "Playoffs · " : ""}Week {w.week}
-                {w.week === s.currentWeek && <span className="ml-2 rounded bg-[var(--series-1)] px-1.5 py-0.5 text-xs font-semibold text-white">{s.started ? "This week" : "Up next"}</span>}
+                {w.week === s.currentWeek && <span className="ml-2 rounded bg-[var(--action)] px-1.5 py-0.5 text-xs font-semibold text-white">{s.started ? "This week" : "Up next"}</span>}
               </h2>
               <span className="text-sm text-[var(--text-secondary)]">{fmt(w.start)} – {fmt(w.end)}</span>
             </div>

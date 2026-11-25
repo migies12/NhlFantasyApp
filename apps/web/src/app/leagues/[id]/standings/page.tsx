@@ -17,7 +17,6 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← League</Link>
         <h1 className="page-title">Standings</h1>
       </div>
       <StandingsTable leagueId={id} data={data} />

@@ -6,8 +6,7 @@ import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
 import { StandingsTable } from "@/components/league/StandingsTable";
 import { Avatar, TeamLogo } from "@/components/Avatar";
-import { btnCls, cardCls, primaryBtnCls } from "@/components/ui";
-import { seasonLabel } from "@/lib/db";
+import { cardCls } from "@/components/ui";
 import { skaterLine } from "@/lib/fantasy";
 import { requireDb } from "@/lib/leagues";
 import { requestOrigin, requireUser } from "@/lib/session";
@@ -44,59 +43,53 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   const championId = league.status === "complete" ? await championOf(db, id) : null;
   const champion = championId ? teams.find((t) => t.id === championId) ?? null : null;
   const myMatchup = board?.matchups.find((m) => m.home?.mine || m.away?.mine) ?? null;
-  const commissioner = view.members.find((m) => m.role === "commissioner");
 
   return (
     <div className="max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{league.name}</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {seasonLabel(league.season)} · {teams.length}/{league.settings.maxTeams} teams · Commissioner: {commissioner?.name ?? "–"}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link href={`/leagues/${id}/draft`} className={league.status === "drafting" ? primaryBtnCls : btnCls}>
-            {league.status === "drafting" ? "Draft is live: join" : league.status === "setup" ? "Draft room" : "Draft results"}
-          </Link>
-          <Link href={`/leagues/${id}/scoreboard`} className={btnCls}>Scoreboard</Link>
-          <Link href={`/leagues/${id}/standings`} className={btnCls}>Standings</Link>
-          <Link href={`/leagues/${id}/playoffs`} className={btnCls}>Playoffs</Link>
-          <Link href={`/leagues/${id}/schedule`} className={btnCls}>Schedule</Link>
-          <Link href={`/leagues/${id}/players`} className={btnCls}>Players</Link>
-          <Link href={`/leagues/${id}/waivers`} className={btnCls}>Waivers</Link>
-          {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>Settings</Link>}
-        </div>
-      </header>
-
       {champion && (
-        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--series-1)]`}>
+        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--action)]`}>
           <span className="text-2xl" aria-hidden>🏆</span>
           <span className="font-display text-lg font-bold">{champion.name} won the league</span>
         </Link>
       )}
-      {myMatchup && board?.week && (
-        <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className={`${cardCls} flex flex-wrap items-center gap-4 hover:border-[var(--text-secondary)]`}>
-          <span className="text-sm font-semibold text-[var(--text-secondary)]">{board.week.kind === "playoff" ? "Playoffs, " : ""}Week {board.week.week}{board.week.final ? " · Final" : board.today < board.week.start ? " · Up next" : " · Live"}</span>
-          <span className="flex flex-1 items-center justify-center gap-4 font-display text-xl font-bold">
-            <span className="truncate">{myMatchup.home?.name}</span>
-            <span className="tabular-nums">{myMatchup.homePoints.toFixed(1)} – {myMatchup.awayPoints == null ? "–" : myMatchup.awayPoints.toFixed(1)}</span>
-            <span className="truncate">{myMatchup.away?.name ?? "Bye"}</span>
-          </span>
-          <span className="text-sm underline">Open matchup</span>
-        </Link>
-      )}
+      {myMatchup && board?.week && (() => {
+        const hp = myMatchup.homePoints, ap = myMatchup.awayPoints ?? 0;
+        const live = !board.week.final && board.today >= board.week.start;
+        return (
+          <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className="block rounded-[18px] border border-[var(--grid)] bg-gradient-to-b from-[var(--surface-2)] to-[var(--surface-1)] p-4 hover:border-[var(--text-muted)] sm:p-5">
+            <div className="flex items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+              {board.week.final ? <span className="badge badge-soft">Final</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span className="badge badge-soft">Up next</span>}
+              <span>Your {board.week.kind === "playoff" ? "playoff " : ""}matchup, week {board.week.week}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <span className="flex min-w-0 items-center gap-3">
+                {myMatchup.home && <TeamLogo name={myMatchup.home.name} abbrev={myMatchup.home.abbrev} src={myMatchup.home.logoUrl} size={44} />}
+                <span className="truncate font-display text-xl font-bold">{myMatchup.home?.name}</span>
+              </span>
+              <span className="score flex items-center gap-2 text-4xl sm:text-5xl">
+                <span className={ap > hp ? "text-[var(--text-muted)]" : ""}>{hp.toFixed(1)}</span>
+                <span className="text-lg text-[var(--text-muted)]">–</span>
+                <span className={hp > ap ? "text-[var(--text-muted)]" : ""}>{myMatchup.awayPoints == null ? "–" : ap.toFixed(1)}</span>
+              </span>
+              <span className="flex min-w-0 flex-row-reverse items-center gap-3 text-right">
+                {myMatchup.away && <TeamLogo name={myMatchup.away.name} abbrev={myMatchup.away.abbrev} src={myMatchup.away.logoUrl} size={44} />}
+                <span className="truncate font-display text-xl font-bold">{myMatchup.away?.name ?? "Bye"}</span>
+              </span>
+            </div>
+          </Link>
+        );
+      })()}
 
       {standings && board?.week && (
         <section>
-          <h2 className="mb-2 font-semibold">Standings</h2>
+          <h2 className="section-title mb-2">Standings</h2>
           <StandingsTable leagueId={id} data={standings} />
         </section>
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className={cardCls}>
-          <h2 className="mb-3 font-semibold">Teams</h2>
+          <h2 className="section-title mb-3">Teams</h2>
           <ol className="space-y-2 text-sm">
             {teams.map((t, i) => (
               <li key={t.id} className="flex items-center gap-3">
@@ -124,7 +117,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         </section>
 
         <section className={cardCls}>
-          <h2 className="mb-1 font-semibold">Scoring</h2>
+          <h2 className="section-title mb-1">Scoring</h2>
           <p className="mb-3 text-xs text-[var(--text-secondary)]">
             In effect since {scoring?.effectiveFrom ?? "–"}
             {view.scoringVersions.length > 1 ? ` · ${view.scoringVersions.length} versions this season` : ""}
@@ -156,16 +149,16 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
       {permissions.manageInvites && (
         <section className={cardCls}>
-          <h2 className="mb-3 font-semibold">Invite friends</h2>
+          <h2 className="section-title mb-3">Invite friends</h2>
           <InvitePanel leagueId={id} origin={await requestOrigin()} invites={invites} full={teams.length >= league.settings.maxTeams} />
         </section>
       )}
 
       <section className={cardCls}>
-        <h2 className="mb-1 font-semibold">Top skaters with this league&apos;s scoring</h2>
+        <h2 className="section-title mb-1">Top skaters with this league&apos;s scoring</h2>
         <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date, every NHL skater. See the Players page for who&apos;s available.</p>
         <table className="w-full text-sm">
-          <thead className="text-left text-[var(--text-secondary)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
             <tr><th className="py-1 font-normal">#</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
           </thead>
           <tbody>
@@ -185,10 +178,10 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-1 font-semibold">Top goalies with this league&apos;s scoring</h2>
+        <h2 className="section-title mb-1">Top goalies with this league&apos;s scoring</h2>
         <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date. Goalies score only on the goalie section of your scoring.</p>
         <table className="w-full text-sm">
-          <thead className="text-left text-[var(--text-secondary)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
             <tr><th className="py-1 font-normal">#</th><th className="font-normal">Goalie</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">W</th><th className="text-right font-normal">SV%</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
           </thead>
           <tbody>

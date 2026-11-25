@@ -20,8 +20,7 @@ export default async function LeaguePlayersPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-4">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← League</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Players</h1>
+        <h1 className="page-title">Players</h1>
         <p className="text-sm text-[var(--text-secondary)]">Ranked by your league&apos;s scoring. <Link href={`/leagues/${id}/waivers`} className="underline">Waivers and recent moves</Link></p>
       </div>
       <section className={cardCls}>

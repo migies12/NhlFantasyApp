@@ -38,7 +38,7 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
       </form>
       <FormError error={state?.ok === false ? state.error : null} />
       {link && (
-        <div className="rounded border border-[var(--series-1)] p-3 text-sm">
+        <div className="rounded border border-[var(--action)] p-3 text-sm">
           <p className="mb-2">Send this link to your friends. Copy it now: for security it is only shown once.</p>
           <div className="flex gap-2">
             <input readOnly value={link} className={`${inputCls} font-mono text-xs`} onFocus={(e) => e.currentTarget.select()} />
@@ -58,7 +58,7 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
       )}
       {invites.length > 0 && (
         <table className="w-full text-sm">
-          <thead className="text-left text-[var(--text-secondary)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
             <tr><th className="py-1 font-normal">Made</th><th className="font-normal">Expires</th><th className="font-normal">Joined</th><th className="font-normal">Status</th><th /></tr>
           </thead>
           <tbody>

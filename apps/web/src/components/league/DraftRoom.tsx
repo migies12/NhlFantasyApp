@@ -106,7 +106,7 @@ function StatusBar({ state, offset, busy, onControl }: { state: DraftState; offs
   const cur = state.currentPick;
   const urgent = remaining !== null && remaining < 10_000;
   return (
-    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "border-[var(--series-1)]" : ""}`}>
+    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "border-[var(--action)]" : ""}`}>
       <div className="flex-1">
         {d.status === "complete" ? (
           <p className="font-semibold">The draft is complete. Rosters are set and the season is live.</p>
@@ -157,11 +157,11 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
   return (
     <section className={cardCls}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">Available players</h2>
+        <h2 className="section-title mr-auto">Available players</h2>
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} w-40`} />
         <div className="flex gap-1">
           {POSITIONS.map((p) => (
-            <button key={p} onClick={() => setPos(p)} className={`rounded px-2 py-1 text-xs ${pos === p ? "bg-[var(--series-1)] text-white" : "border border-[var(--grid)]"}`}>{p}</button>
+            <button key={p} onClick={() => setPos(p)} className={`rounded px-2 py-1 text-xs ${pos === p ? "bg-[var(--action)] text-white" : "border border-[var(--grid)]"}`}>{p}</button>
           ))}
         </div>
       </div>
@@ -190,7 +190,7 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
                     <td className="num text-right">{p.fptsPerGame.toFixed(2)}</td>
                     <td className="pl-2 text-right">
                       {canPick && (
-                        <button disabled={busy || !fits} title={fits ? "" : "No roster spot left for this position"} onClick={() => onPick(p.playerId)} className="rounded bg-[var(--series-1)] px-2 py-0.5 text-xs text-white disabled:opacity-30">
+                        <button disabled={busy || !fits} title={fits ? "" : "No roster spot left for this position"} onClick={() => onPick(p.playerId)} className="rounded bg-[var(--action)] px-2 py-0.5 text-xs text-white disabled:opacity-30">
                           Draft
                         </button>
                       )}
@@ -219,7 +219,7 @@ function MyRoster({ state }: { state: DraftState }) {
   if (!state.myTeamId) return null;
   return (
     <section className={cardCls}>
-      <h2 className="mb-3 font-semibold">My roster</h2>
+      <h2 className="section-title mb-3">My roster</h2>
       <ul className="space-y-1 text-sm">
         {(Object.keys(ROSTER_SLOTS) as RosterSlot[]).filter((s) => s !== "IR").flatMap((slot) =>
           Array.from({ length: state.league.roster[slot] }, (_, i) => (
@@ -241,7 +241,7 @@ function DraftBoard({ state }: { state: DraftState }) {
   const rounds = Array.from({ length: d.rounds }, (_, i) => i + 1);
   return (
     <section className={cardCls}>
-      <h2 className="mb-3 font-semibold">Draft board</h2>
+      <h2 className="section-title mb-3">Draft board</h2>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] table-fixed text-xs">
           <thead>
@@ -260,7 +260,7 @@ function DraftBoard({ state }: { state: DraftState }) {
                     const p = inRound.find((x) => x.originalTeamId === t.id);
                     const current = p && state.currentPick?.overall === p.overall;
                     return (
-                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded bg-[var(--series-1)]/15" : ""}`}>
+                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded bg-[var(--action)]/15" : ""}`}>
                         {p?.playerName ? (
                           <span title={p.auto ? "Autopick" : ""}>
                             <span className="block truncate">{p.playerName}</span>
@@ -329,7 +329,7 @@ function DraftSetup({ state, base, onSaved, onStart, busy, error }: { state: Dra
 
   return (
     <div className={`${cardCls} space-y-4`}>
-      <h2 className="font-semibold">Set up the draft</h2>
+      <h2 className="section-title">Set up the draft</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           Rounds (max {state.maxRounds})

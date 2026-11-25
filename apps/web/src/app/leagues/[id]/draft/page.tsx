@@ -17,8 +17,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="space-y-4">
       <div>
-        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {state.league.name}</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Draft room</h1>
+        <h1 className="page-title">Draft room</h1>
       </div>
       <DraftRoom leagueId={id} initial={state} />
     </div>

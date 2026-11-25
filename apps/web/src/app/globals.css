@@ -1,23 +1,35 @@
 @import "tailwindcss";
 
 /*
- * Rink Lab design tokens. The ice is the page, puck navy is the ink, and the two
- * accents come from the rink markings: blue line (links, power play, selection)
- * and goal-line red (penalty kill, confirmed starters, active nav). Chart series
- * colours are the validated data-viz palette; keep them.
+ * Rink Lab "Game night" tokens. Dark is the hero look (sportsbook style): layered
+ * navy-black surfaces, one bright action blue, live red, win green, gold for first.
+ * Light mode mirrors the same roles. Chart series colours are the validated
+ * data-viz pair; keep them for charts only.
  */
 :root {
-  --page: #f4f8fc;
+  --page: #eef2f7;
   --surface-1: #ffffff;
-  --surface-2: #eef3f9;
-  --text-primary: #0f1e33;
-  --text-secondary: #52637a;
-  --grid: #dce4ee;
-  --navy: #0b2545;
-  --blue: #1d4ed8;
+  --surface-2: #f3f6fa;
+  --surface-3: #e6ecf4;
+  --grid: #dfe6ef;
+  --text-primary: #0b1628;
+  --text-secondary: #56677f;
+  --text-muted: #8393a8;
+  --navy: #0a1424;
+  --header: #0a1424;
+  --action: #1f63e6;
+  --action-hover: #1a55c7;
+  --action-soft: rgb(31 99 230 / 0.1);
+  --blue: #1f56c8;
   --red: #d3263a;
-  --row-alt: #f8fbfe;
-  --row-hover: #eaf1fb;
+  --live: #e0213a;
+  --win: #0f9d58;
+  --warn: #b86e00;
+  --gold: #b48a00;
+  --pp-fill: #1f63e6;
+  --pk-fill: #d3263a;
+  --row-alt: #fafbfd;
+  --row-hover: #f0f5fc;
   --series-1: #257de0;
   --series-2: #f47230;
   --ice: #ffffff;
@@ -28,17 +40,29 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b1626;
-    --surface-1: #11203a;
-    --surface-2: #162845;
-    --text-primary: #e7eef7;
-    --text-secondary: #9aacc3;
-    --grid: #243756;
-    --navy: #071122;
-    --blue: #7aa7ff;
-    --red: #ff5b6c;
-    --row-alt: #13243f;
-    --row-hover: #1a3156;
+    --page: #070d18;
+    --surface-1: #0f1a2c;
+    --surface-2: #15223a;
+    --surface-3: #1d2d48;
+    --grid: #1f2f4a;
+    --text-primary: #eef3fa;
+    --text-secondary: #8fa0b9;
+    --text-muted: #62748f;
+    --navy: #050a13;
+    --header: #050a13;
+    --action: #2f7bff;
+    --action-hover: #4a8cff;
+    --action-soft: rgb(47 123 255 / 0.16);
+    --blue: #7fb0ff;
+    --red: #ff5d6e;
+    --live: #ff3b4e;
+    --win: #2ee58a;
+    --warn: #ffb020;
+    --gold: #ffd34d;
+    --pp-fill: #1f63e6;
+    --pk-fill: #d3263a;
+    --row-alt: #0d1828;
+    --row-hover: #14223a;
     --series-1: #338ced;
     --series-2: #e76624;
     --ice: #142744;
@@ -61,7 +85,8 @@ body {
 }
 .num { font-variant-numeric: tabular-nums; }
 a { text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; border-radius: 6px; }
+::selection { background: var(--action-soft); }
 
 /* Scoreboard-style headings */
 .page-title {
@@ -74,20 +99,28 @@ a { text-underline-offset: 3px; }
 .section-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   line-height: 1.2;
 }
 .lede { color: var(--text-secondary); max-width: 68ch; }
+.crumb { color: var(--text-secondary); font-size: 0.85rem; }
+.crumb:hover { color: var(--text-primary); }
 
-/* Flat panels; a coloured top rule says what kind of panel it is. */
+/* Surfaces. Cards are layered, not shadowed; a coloured top rule marks a panel's kind. */
 .panel {
   background: var(--surface-1);
   border: 1px solid var(--grid);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 1.1rem 1.25rem;
 }
-.panel-blue { border-top: 3px solid var(--rink-blue); }
-.panel-red { border-top: 3px solid var(--rink-red); }
+.panel-blue { border-top: 3px solid var(--action); }
+.panel-red { border-top: 3px solid var(--live); }
+.panel-hot { border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+a.panel:hover, .panel-link:hover { border-color: var(--text-muted); }
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--grid);
+}
 .big-stat {
   font-family: var(--font-display);
   font-weight: 700;
@@ -96,35 +129,130 @@ a { text-underline-offset: 3px; }
   font-variant-numeric: tabular-nums;
 }
 .stat-label { color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
+/* Stat chip: a small labelled number, like an odds button. */
+.chip {
+  background: var(--surface-2);
+  border: 1px solid var(--grid);
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+}
+.chip-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.score {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.text-win { color: var(--win); }
+.text-loss { color: var(--red); }
+.text-muted { color: var(--text-muted); }
+
+/* Buttons: pills. One primary per view. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--grid);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  padding: 0.45rem 1rem;
+  white-space: nowrap;
+  transition: background-color 120ms, border-color 120ms;
+}
+.btn:hover { border-color: var(--text-muted); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--action); border-color: var(--action); color: #fff; }
+.btn-primary:hover { background: var(--action-hover); border-color: var(--action-hover); }
+.btn-win { background: var(--win); border-color: var(--win); color: #03210f; }
+.btn-danger { background: transparent; border-color: var(--red); color: var(--red); }
+.btn-danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+.btn-ghost:hover { color: var(--text-primary); border-color: transparent; background: var(--surface-2); }
+.btn-sm { font-size: 0.8125rem; padding: 0.25rem 0.7rem; }
+
+/* Segmented pill tabs for sections and filters. */
+.tabs {
+  display: inline-flex; flex-wrap: nowrap; gap: 2px; max-width: 100%; overflow-x: auto;
+  background: var(--surface-1); border: 1px solid var(--grid); border-radius: 999px; padding: 3px;
+  scrollbar-width: none;
+}
+.tab {
+  border-radius: 999px; padding: 0.35rem 0.9rem; white-space: nowrap;
+  font-weight: 600; font-size: 0.85rem; color: var(--text-secondary);
+}
+.tab:hover { color: var(--text-primary); background: var(--surface-2); }
+.tab[aria-current="page"], .tab[aria-pressed="true"], .tab.on { background: var(--action); color: #fff; }
+
+/* Live lamp */
+.live-pill {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live);
+  border-radius: 999px; padding: 0.15rem 0.6rem;
+  font-weight: 700; font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.live-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 28%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot { animation: live-pulse 1.6s ease-in-out infinite; }
+}
+@keyframes live-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--live) 10%, transparent); } }
+
+/* Jersey-patch badge base */
+.badge {
+  display: inline-block; border-radius: 6px; padding: 0 0.4rem;
+  font-family: var(--font-display); font-weight: 700; font-size: 12px; line-height: 18px; letter-spacing: 0.03em;
+}
+.badge-action { background: var(--action); color: #fff; }
+.badge-soft { background: var(--surface-3); color: var(--text-secondary); }
+.badge-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.badge-win { background: color-mix(in srgb, var(--win) 16%, transparent); color: var(--win); }
+.badge-live { background: var(--live); color: #fff; }
+
+/* Notices */
+.notice {
+  border: 1px solid var(--grid); border-left: 3px solid var(--action);
+  background: var(--surface-1); border-radius: 12px; padding: 0.75rem 1rem; font-size: 0.875rem;
+}
+.notice-warn { border-left-color: var(--warn); }
 
 /* Form controls */
 .ctl {
   border: 1px solid var(--grid);
-  background: var(--surface-1);
+  background: var(--surface-2);
+  color: var(--text-primary);
   border-radius: 10px;
   padding: 0.5rem 0.8rem;
   font-size: 0.9375rem;
   min-height: 2.5rem;
 }
-.ctl:hover { border-color: var(--text-secondary); }
+.ctl:hover { border-color: var(--text-muted); }
+.ctl:focus { border-color: var(--action); outline: none; box-shadow: 0 0 0 3px var(--action-soft); }
+.ctl::placeholder { color: var(--text-muted); }
 
 /* Stat tables */
 .table-wrap {
   background: var(--surface-1);
   border: 1px solid var(--grid);
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: auto;
 }
 .stat-table { width: 100%; font-size: 0.9375rem; font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
 .stat-table thead th {
-  background: var(--surface-2);
-  color: var(--text-secondary);
+  background: var(--surface-1);
+  color: var(--text-muted);
   font-weight: 600;
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: left;
-  padding: 0.8rem 0.9rem;
+  padding: 0.75rem 0.9rem;
   white-space: nowrap;
   border-bottom: 1px solid var(--grid);
 }
@@ -133,23 +261,15 @@ a { text-underline-offset: 3px; }
 .stat-table tbody tr:nth-child(even) td { background: var(--row-alt); }
 .stat-table tbody tr:hover td { background: var(--row-hover); }
 .stat-table .r { text-align: right; }
-.stat-table th.sorted { color: var(--blue); box-shadow: inset 0 -2px 0 var(--blue); }
+.stat-table th.sorted { color: var(--action); box-shadow: inset 0 -2px 0 var(--action); }
 .stat-table td.sorted { font-weight: 700; }
 .stat-table .sticky-col { position: sticky; left: 0; z-index: 1; background: var(--surface-1); }
-.stat-table thead .sticky-col { z-index: 3; background: var(--surface-2); }
+.stat-table thead .sticky-col { z-index: 3; background: var(--surface-1); }
 .stat-table thead th { position: sticky; top: 0; z-index: 2; }
+.stat-table tr.mine td { background: var(--action-soft); }
 
 .link { color: var(--blue); }
 .link:hover { text-decoration: underline; }
 
-/* The rink-line strip under the top bar: blue line, red centre line, blue line. */
-.rink-strip {
-  height: 5px;
-  background:
-    linear-gradient(to right,
-      transparent calc(33.33% - 3px), var(--rink-blue) calc(33.33% - 3px), var(--rink-blue) calc(33.33% + 3px), transparent calc(33.33% + 3px),
-      transparent calc(50% - 3px), var(--rink-red) calc(50% - 3px), var(--rink-red) calc(50% + 3px), transparent calc(50% + 3px),
-      transparent calc(66.66% - 3px), var(--rink-blue) calc(66.66% - 3px), var(--rink-blue) calc(66.66% + 3px), transparent calc(66.66% + 3px)),
-    #e8f0f8;
-}
-@media (prefers-color-scheme: dark) { .rink-strip { background-color: #102038; } }
+/* Retired: the old rink-line strip under the top bar. Kept so old markup renders nothing odd. */
+.rink-strip { display: none; }
