@@ -1,9 +1,11 @@
 "use client";
+import type { UnitLabel } from "@nhl/db";
 import { fantasyPoints, type StatLine } from "@nhl/stats";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fmt, fmtPct, pct, per60, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
+import { PositionBadge, TeamLogo, UNIT_HELP, UnitBadges } from "./Badges";
 
 export interface SkaterRow {
   playerId: number;
@@ -30,6 +32,11 @@ export interface SkaterRow {
   sf5v5: number;
   sa5v5: number;
   toi5v5: number;
+  /** current special-teams units */
+  units: UnitLabel[];
+  ppToi: number;
+  shToi: number;
+  teamLogo: string | null;
 }
 
 type Col = {
@@ -41,7 +48,7 @@ type Col = {
   render?: (v: number | null, r: SkaterRow) => string;
   /** counting stats get converted in per-60 mode */
   counting?: boolean;
-  group: "Basic" | "Peripherals" | "5v5 on-ice" | "Fantasy";
+  group: "Basic" | "Peripherals" | "Special teams" | "5v5 on-ice" | "Fantasy";
 };
 
 const count = (k: keyof SkaterRow, label: string, title: string, group: Col["group"]): Col => ({
@@ -61,6 +68,8 @@ const COLUMNS: Col[] = [
   { key: "plusMinus", label: "+/-", title: "Plus/minus", group: "Basic", value: (r) => r.plusMinus, digits: 0 },
   count("ppg", "PPG", "Power-play goals", "Basic"),
   { key: "toiPerGp", label: "TOI/GP", title: "Average time on ice", group: "Basic", value: (r) => (r.gp ? r.toiSeconds / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
+  { key: "ppToi", label: "PP TOI/GP", title: "Average power-play time on ice this season", group: "Special teams", value: (r) => (r.gp ? r.ppToi / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
+  { key: "shToi", label: "PK TOI/GP", title: "Average short-handed time on ice this season", group: "Special teams", value: (r) => (r.gp ? r.shToi / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
   count("sog", "SOG", "Shots on goal", "Peripherals"),
   { key: "shPct", label: "Sh%", title: "Shooting percentage", group: "Peripherals", value: (r) => (r.sog ? (100 * r.goals) / r.sog : null), digits: 1 },
   count("hits", "HIT", "Hits", "Peripherals"),
@@ -75,8 +84,11 @@ const COLUMNS: Col[] = [
   { key: "p60_5v5", label: "CF/60", title: "5v5 on-ice shot attempts for per 60 minutes", group: "5v5 on-ice", value: (r) => per60(r.cf5v5, r.toi5v5), digits: 1 },
 ];
 
-const DEFAULT_VISIBLE = ["gp", "goals", "assists", "points", "ppg", "toiPerGp", "sog", "hits", "blocks", "cfPct", "pdo", "fpts"];
-const VIEW_KEY = "rinklab.skaterView";
+const DEFAULT_VISIBLE = ["gp", "goals", "assists", "points", "ppg", "toiPerGp", "ppToi", "sog", "hits", "blocks", "cfPct", "pdo", "fpts"];
+const VIEW_KEY = "rinklab.skaterView.v2";
+const GROUPS = ["Basic", "Peripherals", "Special teams", "5v5 on-ice", "Fantasy"] as const;
+const UNIT_FILTERS = ["PP1", "PP2", "PK1", "PK2"] as const;
+const ctl = "rounded-md border border-[var(--grid)] bg-transparent px-2 py-1";
 
 export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
   const [rules] = useScoringRules();
@@ -88,6 +100,7 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "fpts", dir: -1 });
   const [visible, setVisible] = useState<string[]>(DEFAULT_VISIBLE);
   const [showCols, setShowCols] = useState(false);
+  const [unit, setUnit] = useState("all");
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -120,21 +133,22 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
     return rows
       .filter((r) => (pos === "all" ? true : pos === "F" ? r.position !== "D" : r.position === pos))
       .filter((r) => team === "all" || r.team === team)
+      .filter((r) => unit === "all" || r.units.includes(unit as UnitLabel))
       .filter((r) => r.gp >= minGp)
       .filter((r) => !needle || r.name.toLowerCase().includes(needle))
       .map((r) => ({ r, sortValue: sortCol?.value(r, p60) ?? null }))
       .sort((a, b) => ((a.sortValue ?? -Infinity) - (b.sortValue ?? -Infinity)) * sort.dir)
       .map((x) => x.r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, pos, team, minGp, sort, p60, rules]);
+  }, [rows, q, pos, team, unit, minGp, sort, p60, rules]);
 
   const onSort = (key: string) => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : -1 }));
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className="rounded border border-[var(--grid)] bg-transparent px-2 py-1" />
-        <select value={pos} onChange={(e) => setPos(e.target.value)} className="rounded border border-[var(--grid)] bg-transparent px-2 py-1">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className={ctl} />
+        <select value={pos} onChange={(e) => setPos(e.target.value)} className={ctl}>
           <option value="all">All skaters</option>
           <option value="F">Forwards</option>
           <option value="C">C</option>
@@ -142,20 +156,26 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           <option value="R">RW</option>
           <option value="D">D</option>
         </select>
-        <select value={team} onChange={(e) => setTeam(e.target.value)} className="rounded border border-[var(--grid)] bg-transparent px-2 py-1">
-          <option value="all">All teams</option>
-          {teams.map((t) => <option key={t}>{t}</option>)}
+        {teams.length > 1 && (
+          <select value={team} onChange={(e) => setTeam(e.target.value)} className={ctl}>
+            <option value="all">All teams</option>
+            {teams.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        )}
+        <select value={unit} onChange={(e) => setUnit(e.target.value)} className={ctl} title={UNIT_HELP}>
+          <option value="all">Any unit</option>
+          {UNIT_FILTERS.map((u) => <option key={u}>{u}</option>)}
         </select>
         <label className="flex items-center gap-1">Min GP
-          <input type="number" min={0} value={minGp} onChange={(e) => setMinGp(Number(e.target.value))} className="w-16 rounded border border-[var(--grid)] bg-transparent px-2 py-1" />
+          <input type="number" min={0} value={minGp} onChange={(e) => setMinGp(Number(e.target.value))} className={`w-16 ${ctl}`} />
         </label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={p60} onChange={(e) => setP60(e.target.checked)} /> Per 60 min</label>
-        <button onClick={() => setShowCols((s) => !s)} className="rounded border border-[var(--grid)] px-2 py-1">Columns</button>
+        <button onClick={() => setShowCols((s) => !s)} className={`${ctl} hover:border-[var(--text-secondary)]`}>Columns</button>
         <span className="ml-auto text-[var(--text-secondary)]">{shown.length} players</span>
       </div>
       {showCols && (
-        <div className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded border border-[var(--grid)] p-3 text-sm sm:grid-cols-4">
-          {(["Basic", "Peripherals", "5v5 on-ice", "Fantasy"] as const).map((g) => (
+        <div className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-[var(--grid)] p-3 text-sm sm:grid-cols-5">
+          {GROUPS.map((g) => (
             <div key={g}>
               <p className="mb-1 font-medium">{g}</p>
               {allCols.filter((c) => c.group === g).map((c) => (
@@ -167,15 +187,16 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           ))}
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className="max-h-[75vh] overflow-auto rounded-md border border-[var(--grid)]">
         <table className="num w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--grid)] text-left text-[var(--text-secondary)]">
-              <th className="py-2 pr-3">Player</th>
-              <th className="pr-3">Pos</th>
-              <th className="pr-3">Team</th>
+          <thead className="sticky top-0 z-10 bg-[var(--surface-1)] shadow-[0_1px_0_var(--grid)]">
+            <tr className="text-left text-xs uppercase tracking-wide text-[var(--text-secondary)]">
+              <th className="sticky left-0 z-20 bg-[var(--surface-1)] py-2 pl-3 pr-3 font-medium">Player</th>
+              <th className="pr-3 font-medium">Pos</th>
+              <th className="pr-3 font-medium">Team</th>
+              <th className="pr-3 font-medium" title={UNIT_HELP}>Units</th>
               {cols.map((c) => (
-                <th key={c.key} title={c.title} className="cursor-pointer select-none pr-3 text-right hover:text-[var(--text-primary)]" onClick={() => onSort(c.key)}>
+                <th key={c.key} title={c.title} className={`cursor-pointer select-none whitespace-nowrap pr-3 text-right font-medium hover:text-[var(--text-primary)] ${sort.key === c.key ? "text-[var(--text-primary)]" : ""}`} onClick={() => onSort(c.key)}>
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}
@@ -183,14 +204,15 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           </thead>
           <tbody>
             {shown.slice(0, 500).map((r) => (
-              <tr key={r.playerId} className="border-b border-[var(--grid)]/60 hover:bg-black/5 dark:hover:bg-white/5">
-                <td className="py-1.5 pr-3"><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
-                <td className="pr-3">{r.position}</td>
-                <td className="pr-3">{r.team ? <Link href={`/teams/${r.team}`} className="hover:underline">{r.team}</Link> : "–"}</td>
+              <tr key={r.playerId} className="group border-t border-[var(--grid)]/60 even:bg-black/[0.02] hover:bg-black/5 dark:even:bg-white/[0.03] dark:hover:bg-white/5">
+                <td className="sticky left-0 whitespace-nowrap bg-[var(--surface-1)] py-1.5 pl-3 pr-3 group-hover:bg-transparent"><Link href={`/players/${r.playerId}`} className="font-medium hover:underline">{r.name}</Link></td>
+                <td className="pr-3"><PositionBadge pos={r.position} /></td>
+                <td className="whitespace-nowrap pr-3">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={18} />{r.team}</Link> : "–"}</td>
+                <td className="whitespace-nowrap pr-3"><UnitBadges labels={r.units} /></td>
                 {cols.map((c) => {
                   const v = c.value(r, p60);
                   const d = c.counting && p60 ? 2 : (c.digits ?? 0);
-                  return <td key={c.key} className="pr-3 text-right">{c.render ? c.render(v, r) : fmt(v, d)}</td>;
+                  return <td key={c.key} className={`pr-3 text-right ${sort.key === c.key ? "font-semibold" : ""}`}>{c.render ? c.render(v, r) : fmt(v, d)}</td>;
                 })}
               </tr>
             ))}

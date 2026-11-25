@@ -1,10 +1,13 @@
-import { eq, players, playerGameLog, playerShots, playerStrengthSplits, teams } from "@nhl/db";
+import { allPlayerUnits, eq, goalieOutlook, players, playerGameLog, playerShots, playerStrengthSplits, teams } from "@nhl/db";
+import Link from "next/link";
 
 import { notFound } from "next/navigation";
 import { RollingChart } from "@/components/RollingChart";
 import { SetupNotice } from "@/components/SetupNotice";
 import { ShotMap, type Shot } from "@/components/ShotMap";
-import { getDb, seasonLabel, seasonParam } from "@/lib/db";
+import { StarterBadge, TeamLogo, UNIT_HELP, UnitBadge } from "@/components/Badges";
+import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
+import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
 import { fmtPct, pct, per60, toi } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +22,17 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
 
   const [p] = await db.select().from(players).leftJoin(teams, eq(teams.id, players.currentTeamId)).where(eq(players.id, id));
   if (!p) notFound();
-  const [log, splits, shotRes] = await Promise.all([playerGameLog(db, id, season), playerStrengthSplits(db, id, season), playerShots(db, id, season)]);
+  const isGoalie = p.players.position === "G";
+  const [log, splits, shotRes, unitMap, outlook] = await Promise.all([
+    playerGameLog(db, id, season),
+    playerStrengthSplits(db, id, season),
+    playerShots(db, id, season),
+    allPlayerUnits(db),
+    isGoalie ? goalieOutlook(db, id, season, todayEastern()) : Promise.resolve(null),
+  ]);
+  const units = unitMap.get(id) ?? [];
+  const ppSplit = splits.find((s) => s.strength === "PP");
+  const shSplit = splits.find((s) => s.strength === "SH");
   const shots = (Array.isArray(shotRes) ? shotRes : (shotRes as { rows: unknown[] }).rows) as Shot[];
 
   const chrono = [...log].reverse();
@@ -34,14 +47,56 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
       <div className="flex items-center gap-4">
         {p.players.headshotUrl && <img src={p.players.headshotUrl} alt="" className="h-20 w-20 rounded-full bg-black/5" />}
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{p.players.firstName} {p.players.lastName}</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {p.players.position} · {p.teams?.name ?? "No team"} · {seasonLabel(season)}
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+            {p.players.firstName} {p.players.lastName}
+            {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
+            {outlook && <StarterBadge status={outlook.me.status} />}
+          </h1>
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+            {p.players.sweaterNumber != null && <span>#{p.players.sweaterNumber} ·</span>}
+            {p.players.position} ·
+            {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1 hover:underline"><TeamLogo src={p.teams.logoUrl} size={18} />{p.teams.name}</Link> : "No team"}
+            · {seasonLabel(season)}
             {p.players.birthDate ? ` · born ${p.players.birthDate}` : ""}
+            {p.teams && <span className="ml-1"><DailyFaceoffLink teamName={p.teams.name} compact /></span>}
           </p>
           <p className="num mt-1 text-sm">{totals.gp} GP · {totals.g} G · {totals.a} A · {totals.p} P · {totals.s} SOG · {totals.gp ? toi(totals.toi / totals.gp) : "–"} TOI/GP</p>
         </div>
       </div>
+
+      {!isGoalie && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-lg border border-[var(--grid)] p-4" title={UNIT_HELP}>
+            <p className="text-xs uppercase tracking-wide text-[var(--text-secondary)]">Current units</p>
+            <div className="mt-2 flex gap-1.5">{units.length ? units.map((u) => <UnitBadge key={u.label} label={u.label} />) : <span className="text-sm text-[var(--text-secondary)]">Not on a PP or PK unit</span>}</div>
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">From the team&rsquo;s last {units[0]?.games ?? 5} games{p.teams ? <> · <DailyFaceoffLink teamName={p.teams.name} compact /></> : null}</p>
+          </div>
+          <div className="rounded-lg border border-[var(--grid)] p-4">
+            <p className="text-xs uppercase tracking-wide text-[var(--text-secondary)]">Power play TOI / game</p>
+            <p className="num mt-1 text-2xl font-semibold">{totals.gp && ppSplit ? toi(ppSplit.toiSeconds / totals.gp) : "0:00"}</p>
+            <p className="num text-xs text-[var(--text-secondary)]">Last {units[0]?.games ?? 5}: {toi(units.find((u) => u.label.startsWith("PP"))?.secondsPerGame ?? 0)} · season PP GF {ppSplit?.gf ?? 0}</p>
+          </div>
+          <div className="rounded-lg border border-[var(--grid)] p-4">
+            <p className="text-xs uppercase tracking-wide text-[var(--text-secondary)]">Penalty kill TOI / game</p>
+            <p className="num mt-1 text-2xl font-semibold">{totals.gp && shSplit ? toi(shSplit.toiSeconds / totals.gp) : "0:00"}</p>
+            <p className="num text-xs text-[var(--text-secondary)]">Last {units[0]?.games ?? 5}: {toi(units.find((u) => u.label.startsWith("PK"))?.secondsPerGame ?? 0)} · season PK GA {shSplit?.ga ?? 0}</p>
+          </div>
+        </section>
+      )}
+
+      {outlook && (
+        <section className="rounded-lg border border-[var(--grid)] p-4">
+          <p className="text-xs uppercase tracking-wide text-[var(--text-secondary)]">Next game</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <StarterBadge status={outlook.me.status} />
+            {outlook.nextGame ? <span className="text-sm">{outlook.nextGame.date} {outlook.nextGame.home ? "vs" : "@"} {outlook.nextGame.opponent}</span> : <span className="text-sm text-[var(--text-secondary)]">No upcoming game scheduled</span>}
+          </div>
+          <p className="num mt-2 text-sm text-[var(--text-secondary)]">
+            {outlook.me.starts} starts this season · {outlook.me.startsLast5} of the team&rsquo;s last 5 · {outlook.me.startedLastGame ? "started last game" : `last start ${outlook.me.lastStart ?? "–"}`}
+          </p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">{outlook.confirmed ? "Confirmed by the NHL (game under way)." : "Projected from recent starts; the NHL confirms the starter once the game begins."}</p>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-2 font-semibold">Points per game, rolling 10 games</h2>

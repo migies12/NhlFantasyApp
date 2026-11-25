@@ -115,15 +115,16 @@ export async function teamGoalies(db: AnyDb, teamId: number, season: number, tod
     confirmedId = c?.playerId ?? null;
   }
 
-  // Goalies on the roster now, plus anyone who started recently.
-  const roster = await db.select({ id: players.id }).from(players).where(and(eq(players.currentTeamId, teamId), eq(players.position, "G")));
-  const ids = [...new Set([...roster.map((r) => r.id), ...played.filter((p) => last5.has(p.gameId) && p.started).map((p) => p.playerId)])];
-  if (confirmedId) ids.push(confirmedId);
+  // Goalies who dressed (started or backed up) in any of the team's last 10 games. The roster table
+  // can hold camp goalies from preseason, so don't trust currentTeamId alone.
+  const last10 = new Set(teamGameIds.slice(0, 10));
+  const ids = [...new Set(played.filter((p) => last10.has(p.gameId)).map((p) => p.playerId))];
+  if (confirmedId && !ids.includes(confirmedId)) ids.push(confirmedId);
   const names = ids.length
     ? await db.select({ id: players.id, first: players.firstName, last: players.lastName }).from(players).where(inArray(players.id, ids))
     : [];
 
-  const goalies = [...new Set(ids)].map((id) => {
+  const goalies = ids.map((id) => {
     const mine = played.filter((p) => p.playerId === id);
     const starts = mine.filter((p) => p.started);
     const n = names.find((x) => x.id === id);

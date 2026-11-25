@@ -17,3 +17,6 @@ export function seasonParam(v: string | string[] | undefined): number {
 }
 
 export const seasonLabel = (s: number) => `${String(s).slice(0, 4)}-${String(s).slice(6)}`;
+
+/** Today's date in North American Eastern time, which is how the NHL dates its games. */
+export const todayEastern = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
