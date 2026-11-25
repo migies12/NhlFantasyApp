@@ -1,6 +1,6 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { addDays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings } from "./jobs";
+import { addDays, backfillScoringPlays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -9,7 +9,9 @@ const HELP = `Usage:
   pnpm ingest rosters               Refresh rosters and player bios
   pnpm ingest today                 Quick refresh for game days: today's scores, finished games,
                                     confirmed starting goalies, special-teams units (run often)
-  pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games`;
+  pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
+  pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
+  pnpm ingest plays [20262027]      Recompute PPA/SHG/SHA/GWG/faceoffs for processed games from stored events`;
 
 /** One line the auto-refresh status can show. */
 function summarize(r: { scheduled: number; ok: number; failed: unknown[]; starters: number; units: number }) {
@@ -43,6 +45,17 @@ async function main() {
         return { scheduled, ...res, starters, units };
       }).then(summarize);
       break;
+    case "schedule": {
+      const season = Number(arg ?? seasonForDate(new Date()));
+      const n = await recordRun(db, `schedule:${season}`, () => syncSchedule(db, api, `${String(season).slice(0, 4)}-09-15`, `${String(season).slice(4)}-07-01`));
+      console.log(`${n} games on the ${season} schedule`);
+      break;
+    }
+    case "plays": {
+      const season = Number(arg ?? seasonForDate(new Date()));
+      console.log(`${await recordRun(db, `plays:${season}`, () => backfillScoringPlays(db, season))} games recomputed`);
+      break;
+    }
     case "units":
       console.log({ assigned: await syncSpecialTeams(db, Number(arg ?? seasonForDate(new Date()))) });
       break;

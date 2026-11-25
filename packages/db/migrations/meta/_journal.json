@@ -43,6 +43,13 @@
       "when": 1795620856730,
       "tag": "0005_motionless_xorn",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795638701278,
+      "tag": "0006_normal_leader",
+      "breakpoints": true
     }
   ]
 }

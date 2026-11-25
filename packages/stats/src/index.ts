@@ -6,3 +6,4 @@ export * from "./corsi";
 export * from "./toi";
 export * from "./fantasy";
 export * from "./units";
+export * from "./scoringPlays";

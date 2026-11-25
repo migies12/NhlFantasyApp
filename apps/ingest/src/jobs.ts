@@ -8,7 +8,7 @@ import {
   type ScheduleGame,
 } from "@nhl/api";
 import { events, gameStarters, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
-import { assignUnits, normalizePlayByPlay, onIceShotCounts, specialTeamsUsage, toiByStrength, type Shift } from "@nhl/stats";
+import { assignUnits, normalizePlayByPlay, onIceShotCounts, scoringPlayStats, specialTeamsUsage, toiByStrength, type GameEvent, type Shift } from "@nhl/stats";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
@@ -250,6 +250,14 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
       ]
     : [];
 
+  // Power-play/short-handed points, game winners and faceoffs come from play-by-play.
+  const plays = scoringPlayStats(evs, homeId, awayId, pbp.gameType);
+  for (const r of statRows) {
+    if (r.position === "G") continue;
+    const l = plays.get(r.playerId);
+    if (l) Object.assign(r, { ppa: l.ppa, shg: l.shg, sha: l.sha, gwg: l.gwg, fow: l.fow, fol: l.fol });
+  }
+
   // Derived on-ice stats, merged with TOI per strength.
   const onIce = new Map<string, typeof playerGameOnIce.$inferInsert>();
   for (const t of toiByStrength(sh, homeId, awayId, goalieIds)) {
@@ -434,4 +442,45 @@ export function addDays(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Recomputes PPA, SHG, SHA, GWG and faceoffs for already-processed games from the stored events
+ * (no NHL requests). Used once to backfill a season after these columns were added.
+ */
+export async function backfillScoringPlays(db: AnyDb, season: number, log = console.log) {
+  const list = await db
+    .select({ id: games.id, home: games.homeTeamId, away: games.awayTeamId, gameType: games.gameType })
+    .from(games)
+    .where(and(eq(games.season, season), isNotNull(games.processedAt)));
+  let updated = 0;
+  for (const g of list) {
+    const rows = await db.select().from(events).where(eq(events.gameId, g.id));
+    const evs = rows.map((e) => ({
+      type: e.type as GameEvent["type"],
+      period: e.period,
+      t: e.t,
+      eventId: e.eventId,
+      teamId: e.teamId,
+      playerId: e.playerId,
+      secondaryPlayerIds: e.secondaryPlayerIds,
+      situation:
+        e.homeSkaters == null || e.awaySkaters == null
+          ? null
+          : { homeSkaters: e.homeSkaters, awaySkaters: e.awaySkaters, homeGoalie: e.homeGoalie ?? true, awayGoalie: e.awayGoalie ?? true },
+    }));
+    const plays = scoringPlayStats(evs, g.home, g.away, g.gameType);
+    await db.transaction(async (tx) => {
+      await tx.update(playerGameStats).set({ ppa: 0, shg: 0, sha: 0, gwg: 0, fow: 0, fol: 0 }).where(eq(playerGameStats.gameId, g.id));
+      for (const [playerId, l] of plays) {
+        await tx
+          .update(playerGameStats)
+          .set({ ppa: l.ppa, shg: l.shg, sha: l.sha, gwg: l.gwg, fow: l.fow, fol: l.fol })
+          .where(and(eq(playerGameStats.gameId, g.id), eq(playerGameStats.playerId, playerId), sql`${playerGameStats.position} <> 'G'`));
+      }
+    });
+    updated++;
+    if (updated % 100 === 0) log(`${updated}/${list.length} games`);
+  }
+  return updated;
 }

@@ -143,6 +143,13 @@ export const playerGameStats = pgTable(
     pim: smallint("pim").notNull().default(0),
     hits: smallint("hits").notNull().default(0),
     ppg: smallint("ppg").notNull().default(0),
+    /** From play-by-play (scoringPlayStats), not the boxscore. */
+    ppa: smallint("ppa").notNull().default(0),
+    shg: smallint("shg").notNull().default(0),
+    sha: smallint("sha").notNull().default(0),
+    gwg: smallint("gwg").notNull().default(0),
+    fow: smallint("fow").notNull().default(0),
+    fol: smallint("fol").notNull().default(0),
     sog: smallint("sog").notNull().default(0),
     blocks: smallint("blocks").notNull().default(0),
     shifts: smallint("shifts").notNull().default(0),
