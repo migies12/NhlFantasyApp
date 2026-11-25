@@ -5,13 +5,13 @@ import { cache } from "react";
 import { auth } from "./auth";
 import { getDb } from "./db";
 
-export type CurrentUser = { id: string; name: string; email: string };
+export type CurrentUser = { id: string; name: string; email: string; image: string | null };
 
 /** The signed-in user for this request, or null. Cached per request. */
 export const getUser = cache(async (): Promise<CurrentUser | null> => {
   if (!getDb()) return null;
   const s = await auth.api.getSession({ headers: await headers() });
-  return s ? { id: s.user.id, name: s.user.name, email: s.user.email } : null;
+  return s ? { id: s.user.id, name: s.user.name, email: s.user.email, image: s.user.image ?? null } : null;
 });
 
 export async function requireUser(returnTo: string): Promise<CurrentUser> {

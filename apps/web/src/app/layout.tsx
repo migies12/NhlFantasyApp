@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { NavLink } from "@/components/NavLink";
 import { SignOutButton } from "@/components/UserMenu";
 import { Wordmark } from "@/components/Wordmark";
@@ -32,7 +33,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <span className="ml-auto flex items-center gap-4 text-sm text-white/80 [&_button]:text-white/80 [&_button:hover]:text-white">
               {user ? (
                 <>
-                  <span>{user.name}</span>
+                  <Link href="/profile" className="flex items-center gap-2 hover:text-white" title="Edit your profile">
+                    <Avatar name={user.name} src={user.image} size={26} />
+                    <span>{user.name}</span>
+                  </Link>
                   <SignOutButton />
                 </>
               ) : (
