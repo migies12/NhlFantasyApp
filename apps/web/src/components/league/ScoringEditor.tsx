@@ -3,7 +3,7 @@ import { PRESETS, type ScorableStat, type ScoringRules } from "@nhl/stats";
 import { ScoringFields } from "../ScoringFields";
 import { useState, useTransition } from "react";
 import { updateScoringAction } from "@/app/leagues/actions";
-import { btnCls, FormError, inputCls, primaryBtnCls } from "../ui";
+import { btnCls, FormError, primaryBtnCls } from "../ui";
 
 type Draft = Partial<Record<ScorableStat, string>>;
 const toDraft = (r: ScoringRules): Draft => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]));
@@ -33,7 +33,7 @@ export function ScoringEditor({ leagueId, rules, inSetup }: { leagueId: string; 
         ))}
         <button type="button" onClick={() => setDraft({})} className={btnCls}>Clear</button>
       </div>
-      <ScoringFields value={(k) => draft[k] ?? ""} onChange={(k, v) => setDraft({ ...draft, [k]: v })} inputClassName={inputCls} />
+      <ScoringFields value={(k) => draft[k] ?? ""} onChange={(k, v) => setDraft({ ...draft, [k]: v })} inputClassName="ctl" />
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={pending} className={primaryBtnCls}>{pending ? "Saving…" : "Save scoring"}</button>
         {msg?.ok && <span className="text-sm text-[var(--text-secondary)]">{msg.text}</span>}

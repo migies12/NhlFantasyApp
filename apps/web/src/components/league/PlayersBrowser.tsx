@@ -65,15 +65,15 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
         <select value={show} onChange={(e) => setShow(e.target.value as (typeof SHOW)[number])} className={`${inputCls} w-auto`}>
           {SHOW.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <div className="flex gap-1">
+        <div className="tabs">
           {POSITIONS.map((p) => (
-            <button key={p} onClick={() => setPos(p)} className={`rounded px-2 py-1 text-xs ${pos === p ? "bg-[var(--action)] text-white" : "border border-[var(--grid)]"}`}>{p}</button>
+            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p}</button>
           ))}
         </div>
       </div>
 
       {target && (
-        <div className="rounded border border-[var(--action)] p-3 text-sm" role="dialog" aria-label="Confirm move">
+        <div className="notice" role="dialog" aria-label="Confirm move">
           <p className="mb-2 font-medium">
             {target.availability.kind === "waivers" ? "Claim" : "Add"} {target.name} ({target.position})
           </p>
@@ -113,7 +113,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
                 </td>
                 <td className="text-right">
                   {movesOpen && hasTeam && a.kind !== "rostered" && (
-                    <button onClick={() => { setTarget(r); setDone(null); setError(null); }} className="rounded bg-[var(--action)] px-2 py-0.5 text-xs text-white">
+                    <button onClick={() => { setTarget(r); setDone(null); setError(null); }} className="btn btn-primary btn-sm">
                       {a.kind === "waivers" ? "Claim" : "Add"}
                     </button>
                   )}

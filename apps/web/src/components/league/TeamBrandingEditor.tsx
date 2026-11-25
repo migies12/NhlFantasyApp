@@ -19,7 +19,7 @@ export function TeamBrandingEditor({ leagueId, team, accent }: { leagueId: strin
   const [busy, setBusy] = useState(false);
   if (!open) return <button onClick={() => setOpen(true)} className={btnCls}>Customize team</button>;
   return (
-    <div className="w-full space-y-3 rounded border border-[var(--grid)] p-3">
+    <div className="w-full space-y-3 rounded-xl border border-[var(--grid)] p-3">
       <div className="flex items-center gap-3">
         <TeamLogo name={name} abbrev={abbrev || null} src={logo} accent={accent} size={56} />
         <ImagePicker uploadUrl={`/api/leagues/${leagueId}/teams/${team.id}/logo`} hasImage={!!logo} label="logo" onChange={(u) => { setLogo(u); router.refresh(); }} />

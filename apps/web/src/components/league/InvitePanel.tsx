@@ -38,7 +38,7 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
       </form>
       <FormError error={state?.ok === false ? state.error : null} />
       {link && (
-        <div className="rounded border border-[var(--action)] p-3 text-sm">
+        <div className="notice">
           <p className="mb-2">Send this link to your friends. Copy it now: for security it is only shown once.</p>
           <div className="flex gap-2">
             <input readOnly value={link} className={`${inputCls} font-mono text-xs`} onFocus={(e) => e.currentTarget.select()} />

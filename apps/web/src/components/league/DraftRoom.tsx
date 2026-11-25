@@ -159,9 +159,9 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="section-title mr-auto">Available players</h2>
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} w-40`} />
-        <div className="flex gap-1">
+        <div className="tabs">
           {POSITIONS.map((p) => (
-            <button key={p} onClick={() => setPos(p)} className={`rounded px-2 py-1 text-xs ${pos === p ? "bg-[var(--action)] text-white" : "border border-[var(--grid)]"}`}>{p}</button>
+            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p}</button>
           ))}
         </div>
       </div>
@@ -190,7 +190,7 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
                     <td className="num text-right">{p.fptsPerGame.toFixed(2)}</td>
                     <td className="pl-2 text-right">
                       {canPick && (
-                        <button disabled={busy || !fits} title={fits ? "" : "No roster spot left for this position"} onClick={() => onPick(p.playerId)} className="rounded bg-[var(--action)] px-2 py-0.5 text-xs text-white disabled:opacity-30">
+                        <button disabled={busy || !fits} title={fits ? "" : "No roster spot left for this position"} onClick={() => onPick(p.playerId)} className="btn btn-primary btn-sm disabled:opacity-30">
                           Draft
                         </button>
                       )}

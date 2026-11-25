@@ -47,7 +47,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <h2 className="section-title">
                 {w.kind === "playoff" ? "Playoffs · " : ""}Week {w.week}
-                {w.week === s.currentWeek && <span className="ml-2 rounded bg-[var(--action)] px-1.5 py-0.5 text-xs font-semibold text-white">{s.started ? "This week" : "Up next"}</span>}
+                {w.week === s.currentWeek && <span className="badge badge-action ml-2">{s.started ? "This week" : "Up next"}</span>}
               </h2>
               <span className="text-sm text-[var(--text-secondary)]">{fmt(w.start)} – {fmt(w.end)}</span>
             </div>

@@ -14,8 +14,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const posParam = typeof sp.pos === "string" && ["F", "C", "L", "R", "D"].includes(sp.pos) ? sp.pos : "all";
   const goalies = sp.view === "goalies" || sp.pos === "G";
   const db = getDb();
-  const tab = (active: boolean) =>
-    `rounded-md px-3 py-1.5 text-sm font-semibold ${active ? "bg-[var(--navy)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`;
   const qs = (view?: string) => {
     const p = new URLSearchParams();
     if (sp.season) p.set("season", String(sp.season));
@@ -25,11 +23,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   };
   return (
     <div>
-      <p className="mb-1 font-display text-lg font-semibold text-[var(--text-secondary)]">{seasonLabel(season)} regular season</p>
+      <p className="mb-1 text-sm font-semibold text-[var(--text-secondary)]">{seasonLabel(season)} regular season</p>
       <h1 className="page-title">{goalies ? "Goalies" : "Skaters"}</h1>
-      <nav className="mb-4 mt-3 flex gap-1" aria-label="Player type">
-        <Link href={qs()} className={tab(!goalies)} aria-current={!goalies ? "page" : undefined}>Skaters</Link>
-        <Link href={qs("goalies")} className={tab(goalies)} aria-current={goalies ? "page" : undefined}>Goalies</Link>
+      <nav className="tabs mb-4 mt-4" aria-label="Player type">
+        <Link href={qs()} className="tab" aria-current={!goalies ? "page" : undefined}>Skaters</Link>
+        <Link href={qs("goalies")} className="tab" aria-current={goalies ? "page" : undefined}>Goalies</Link>
       </nav>
       <p className="lede mb-6 text-sm">
         {goalies

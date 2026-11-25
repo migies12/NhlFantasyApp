@@ -12,16 +12,16 @@ export default function FantasyScoringPage() {
     setRules(next);
   };
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-4xl">
       <h1 className="page-title">Fantasy scoring</h1>
       <p className="lede mb-6 mt-2 text-sm">
         Set a point value for any stat, including ones the big apps don&apos;t offer. Skaters and goalies are scored separately. The FPTS columns on the Players page update right away. Saved in this browser.
       </p>
       <div className="mb-4 flex flex-wrap gap-2 text-sm">
         {Object.entries(PRESETS).map(([k, p]) => (
-          <button key={k} onClick={() => setRules(p.rules)} className="ctl">Load {p.label.toLowerCase()}</button>
+          <button key={k} onClick={() => setRules(p.rules)} className="btn">Load {p.label.toLowerCase()}</button>
         ))}
-        <button onClick={() => setRules({})} className="ctl">Clear all</button>
+        <button onClick={() => setRules({})} className="btn btn-ghost">Clear all</button>
       </div>
       <ScoringFields value={(k) => (rules[k] === undefined ? "" : String(rules[k]))} onChange={set} inputClassName="ctl" />
       <p className="mt-4 text-xs text-[var(--text-secondary)]">Stats marked &ldquo;not tracked yet&rdquo; always score 0 for now, because that data isn&apos;t loaded yet.</p>
