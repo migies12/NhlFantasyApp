@@ -1,5 +1,5 @@
 "use client";
-import { ROSTER_SLOTS, type LeagueSettings, type RosterSlot } from "@nhl/league/rules";
+import { PLAYOFF_TEAM_CHOICES, ROSTER_SLOTS, type LeagueSettings, type RosterSlot } from "@nhl/league/rules";
 import { useActionState } from "react";
 import { updateSettingsAction } from "@/app/leagues/actions";
 import { FormError, inputCls, primaryBtnCls } from "../ui";
@@ -26,6 +26,35 @@ export function SettingsForm({ leagueId, name, settings, teamCount }: { leagueId
           {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d === 0 ? "None (straight to free agency)" : `${d} day${d === 1 ? "" : "s"}`}</option>)}
         </select>
       </label>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Head-to-head season</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">
+            Playoff teams
+            <select name="playoffTeams" defaultValue={settings.h2h.playoffTeams} className={inputCls}>
+              {PLAYOFF_TEAM_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? "No playoffs" : `${n} teams`}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">
+            Weeks per playoff round
+            <select name="weeksPerRound" defaultValue={settings.h2h.weeksPerRound} className={inputCls}>
+              <option value="1">1 week</option>
+              <option value="2">2 weeks</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            Odd number of teams
+            <select name="oddTeams" defaultValue={settings.h2h.oddTeams} className={inputCls}>
+              <option value="bye">One team has a bye each week</option>
+              <option value="median">That team plays the league median score</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input type="checkbox" name="allowTies" defaultChecked={settings.h2h.allowTies} /> Allow tied weeks (half a win each)
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-[var(--text-secondary)]">Locked once week 1 starts.</p>
+      </fieldset>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Roster spots per team</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

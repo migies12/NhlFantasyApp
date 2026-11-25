@@ -17,6 +17,7 @@ import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { LeagueError } from "./errors";
 import { profilesFor } from "./profileService";
+import { seasonStarted } from "./seasonService";
 import { imageUrl } from "./profiles";
 import { assertInviteUsable, hashInviteToken, inviteStatus, newInviteToken, type InviteStatus } from "./invites";
 import { can, type LeagueAction, type LeagueRole } from "./permissions";
@@ -149,11 +150,15 @@ export async function updateLeagueSettings(
   leagueId: string,
   userId: string,
   input: { name?: string; settings?: unknown },
+  now = new Date(),
 ) {
   await authorize(db, leagueId, userId, "league.edit_settings");
   const league = await loadLeague(db, leagueId);
   const name = input.name === undefined ? league.name : parseName(input.name, "League name");
   const settings = parseSettings(input.settings ?? {}, league.settings);
+  if (JSON.stringify(settings.h2h) !== JSON.stringify(league.settings.h2h) && (await seasonStarted(db, leagueId, isoDay(now)))) {
+    throw new LeagueError("invalid_input", "Playoff and matchup rules are locked once the season has started.");
+  }
   const [{ n }] = (await db.select({ n: count() }).from(fantasyTeams).where(eq(fantasyTeams.leagueId, leagueId))) as [{ n: number }];
   if (settings.maxTeams < Number(n)) {
     throw new LeagueError("invalid_input", `The league already has ${n} teams, so it can't be smaller than that.`);

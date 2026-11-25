@@ -530,3 +530,45 @@ export const userProfiles = pgTable("user_profiles", {
   accentColor: text("accent_color"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------------ *
+ * Head-to-head season: scoring weeks and matchups.                    *
+ * ------------------------------------------------------------------ */
+
+/** The league's scoring weeks (Monday to Sunday, thin NHL weeks folded in). */
+export const leagueWeeks = pgTable(
+  "league_weeks",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    week: integer("week").notNull(),
+    start: date("start").notNull(),
+    end: date("end").notNull(),
+    /** "regular" | "playoff" */
+    kind: text("kind").notNull(),
+    finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.leagueId, t.week] })],
+);
+
+/** One game between two fantasy teams in one scoring week. awayTeamId null = bye or vs the league median. */
+export const matchups = pgTable(
+  "matchups",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    week: integer("week").notNull(),
+    homeTeamId: text("home_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    awayTeamId: text("away_team_id").references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    /** "regular" | "playoff" | "consolation" */
+    kind: text("kind").notNull().default("regular"),
+    /** Playoff bracket position, e.g. "R1-1" (step 6). */
+    bracketSlot: text("bracket_slot"),
+    homePoints: real("home_points"),
+    awayPoints: real("away_points"),
+    /** null until final; a tie leaves it null with isTie = true */
+    winnerTeamId: text("winner_team_id"),
+    isTie: boolean("is_tie").notNull().default(false),
+    finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+  },
+  (t) => [index("matchups_league_week_idx").on(t.leagueId, t.week)],
+);

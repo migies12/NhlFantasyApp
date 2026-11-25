@@ -50,6 +50,13 @@
       "when": 1795638701278,
       "tag": "0006_normal_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795638863145,
+      "tag": "0007_fresh_jack_power",
+      "breakpoints": true
     }
   ]
 }

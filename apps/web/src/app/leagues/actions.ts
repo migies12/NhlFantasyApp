@@ -58,7 +58,7 @@ export async function updateSettingsAction(leagueId: string, _: unknown, f: Form
   const res = await run(() =>
     updateLeagueSettings(requireDb(), leagueId, user.id, {
       name: String(f.get("name") ?? ""),
-      settings: { maxTeams: Number(f.get("maxTeams")), roster: roster as Record<RosterSlot, number>, waivers: { periodDays: Number(f.get("waiverDays")) } },
+      settings: { maxTeams: Number(f.get("maxTeams")), roster: roster as Record<RosterSlot, number>, waivers: { periodDays: Number(f.get("waiverDays")) }, h2h: { playoffTeams: Number(f.get("playoffTeams")), weeksPerRound: Number(f.get("weeksPerRound")), oddTeams: String(f.get("oddTeams")) as "bye" | "median", allowTies: f.get("allowTies") === "on" } },
     }),
   );
   revalidatePath(`/leagues/${leagueId}`, "layout");
