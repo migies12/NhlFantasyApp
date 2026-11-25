@@ -101,9 +101,10 @@ a { text-underline-offset: 3px; }
 .ctl {
   border: 1px solid var(--grid);
   background: var(--surface-1);
-  border-radius: 8px;
-  padding: 0.35rem 0.6rem;
-  font-size: 0.875rem;
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.9375rem;
+  min-height: 2.5rem;
 }
 .ctl:hover { border-color: var(--text-secondary); }
 
@@ -114,18 +115,20 @@ a { text-underline-offset: 3px; }
   border-radius: 14px;
   overflow: auto;
 }
-.stat-table { width: 100%; font-size: 0.875rem; font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
+.stat-table { width: 100%; font-size: 0.9375rem; font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
 .stat-table thead th {
   background: var(--surface-2);
   color: var(--text-secondary);
   font-weight: 600;
   font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   text-align: left;
-  padding: 0.6rem 0.75rem;
+  padding: 0.8rem 0.9rem;
   white-space: nowrap;
   border-bottom: 1px solid var(--grid);
 }
-.stat-table td { padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--grid); }
+.stat-table td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--grid); vertical-align: middle; }
 .stat-table tbody tr:last-child td { border-bottom: 0; }
 .stat-table tbody tr:nth-child(even) td { background: var(--row-alt); }
 .stat-table tbody tr:hover td { background: var(--row-hover); }

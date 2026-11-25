@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fmt, fmtPct, pct, per60, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
-import { PositionBadge, TeamLogo, UNIT_HELP, UnitBadges } from "./Badges";
+import { useRouter } from "next/navigation";
+import { PlayerHeadshot, POSITION_OPTIONS, PositionBadge, TeamLogo, UNIT_HELP, UnitBadges } from "./Badges";
 
 export interface SkaterRow {
   playerId: number;
@@ -37,6 +38,7 @@ export interface SkaterRow {
   ppToi: number;
   shToi: number;
   teamLogo: string | null;
+  headshotUrl?: string | null;
 }
 
 type Col = {
@@ -90,10 +92,12 @@ const GROUPS = ["Basic", "Peripherals", "Special teams", "5v5 on-ice", "Fantasy"
 const UNIT_FILTERS = ["PP1", "PP2", "PK1", "PK2"] as const;
 const ctl = "ctl";
 
-export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
+/** goaliesHref: when set, the position filter offers "Goalies", which opens the goalie table. */
+export function SkaterExplorer({ rows, goaliesHref, initialPos = "all" }: { rows: SkaterRow[]; goaliesHref?: string; initialPos?: string }) {
+  const router = useRouter();
   const [rules] = useScoringRules();
   const [q, setQ] = useState("");
-  const [pos, setPos] = useState("all");
+  const [pos, setPos] = useState(initialPos);
   const [team, setTeam] = useState("all");
   const [minGp, setMinGp] = useState(0);
   const [p60, setP60] = useState(false);
@@ -148,13 +152,8 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2.5 text-sm">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className={ctl} />
-        <select value={pos} onChange={(e) => setPos(e.target.value)} className={ctl}>
-          <option value="all">All skaters</option>
-          <option value="F">Forwards</option>
-          <option value="C">C</option>
-          <option value="L">LW</option>
-          <option value="R">RW</option>
-          <option value="D">D</option>
+        <select value={pos} onChange={(e) => (e.target.value === "G" && goaliesHref ? router.push(goaliesHref) : setPos(e.target.value))} className={ctl} aria-label="Position">
+          {POSITION_OPTIONS.filter((o) => o.value !== "G" || goaliesHref).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         {teams.length > 1 && (
           <select value={team} onChange={(e) => setTeam(e.target.value)} className={ctl}>
@@ -206,9 +205,14 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           <tbody>
             {shown.slice(0, 500).map((r) => (
               <tr key={r.playerId}>
-                <td className="sticky-col whitespace-nowrap"><Link href={`/players/${r.playerId}`} className="font-semibold hover:text-[var(--blue)] hover:underline">{r.name}</Link></td>
+                <td className="sticky-col whitespace-nowrap">
+                  <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
+                    <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
+                    <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                  </Link>
+                </td>
                 <td><PositionBadge pos={r.position} /></td>
-                <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={20} />{r.team}</Link> : "–"}</td>
+                <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={28} />{r.team}</Link> : "–"}</td>
                 <td className="whitespace-nowrap"><UnitBadges labels={r.units} /></td>
                 {cols.map((c) => {
                   const v = c.value(r, p60);

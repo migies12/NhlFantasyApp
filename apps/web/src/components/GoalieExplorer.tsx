@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fmt, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
-import { TeamLogo } from "./Badges";
+import { useRouter } from "next/navigation";
+import { PlayerHeadshot, POSITION_OPTIONS, TeamLogo } from "./Badges";
 
 export interface GoalieRow {
   playerId: number;
   name: string;
   team: string | null;
   teamLogo: string | null;
+  headshotUrl?: string | null;
   gp: number;
   gs: number;
   wins: number;
@@ -46,7 +48,9 @@ const COLUMNS: Col[] = [
 
 const ctl = "ctl";
 
-export function GoalieExplorer({ rows }: { rows: GoalieRow[] }) {
+/** skatersHref: base URL of the skater table; picking a skater position goes there with ?pos=. */
+export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skatersHref?: string }) {
+  const router = useRouter();
   const [rules] = useScoringRules();
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("all");
@@ -79,6 +83,11 @@ export function GoalieExplorer({ rows }: { rows: GoalieRow[] }) {
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2.5 text-sm">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search goalie" className={ctl} />
+        {skatersHref && (
+          <select value="G" onChange={(e) => router.push(`${skatersHref}${skatersHref.includes("?") ? "&" : "?"}pos=${e.target.value}`)} className={ctl} aria-label="Position">
+            {POSITION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )}
         {teams.length > 1 && (
           <select value={team} onChange={(e) => setTeam(e.target.value)} className={ctl}>
             <option value="all">All teams</option>
@@ -107,8 +116,13 @@ export function GoalieExplorer({ rows }: { rows: GoalieRow[] }) {
           <tbody>
             {shown.map((r) => (
               <tr key={r.playerId}>
-                <td className="sticky-col whitespace-nowrap"><Link href={`/players/${r.playerId}`} className="font-semibold hover:text-[var(--blue)] hover:underline">{r.name}</Link></td>
-                <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={20} />{r.team}</Link> : "–"}</td>
+                <td className="sticky-col whitespace-nowrap">
+                  <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
+                    <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
+                    <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={28} />{r.team}</Link> : "–"}</td>
                 {cols.map((c) => {
                   const v = c.value(r);
                   return <td key={c.key} className={`r ${sort.key === c.key ? "sorted" : ""}`}>{c.render ? c.render(v) : fmt(v, c.digits ?? 0)}</td>;

@@ -41,7 +41,7 @@ export function StarterBadge({ status }: { status: GoalieOutlook["status"] }) {
 }
 
 export function PositionBadge({ pos }: { pos: string }) {
-  return <span className="inline-block w-6 rounded-[5px] bg-[var(--surface-2)] text-center font-display text-[12px] font-semibold leading-5 text-[var(--text-secondary)]">{pos}</span>;
+  return <span className="inline-block w-8 rounded-md bg-[var(--surface-2)] text-center font-display text-[13px] font-semibold leading-6 text-[var(--text-secondary)]">{pos}</span>;
 }
 
 /** NHL logos come in _light and _dark variants; show the dark one in dark mode. */
@@ -55,3 +55,32 @@ export function TeamLogo({ src, size = 20, className = "" }: { src?: string | nu
     </picture>
   );
 }
+
+/** Round player headshot from the NHL, with initials when there's no photo. */
+export function PlayerHeadshot({ src, name, size = 40 }: { src?: string | null; name: string; size?: number }) {
+  const initials = name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--surface-2)] font-display font-semibold text-[var(--text-secondary)] ring-1 ring-[var(--grid)]"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+      ) : (
+        initials
+      )}
+    </span>
+  );
+}
+
+/** Position filter shared by the skater and goalie tables; "G" switches to the goalie table. */
+export const POSITION_OPTIONS = [
+  { value: "all", label: "All skaters" },
+  { value: "F", label: "Forwards" },
+  { value: "C", label: "Centers" },
+  { value: "L", label: "Left wings" },
+  { value: "R", label: "Right wings" },
+  { value: "D", label: "Defensemen" },
+  { value: "G", label: "Goalies" },
+] as const;

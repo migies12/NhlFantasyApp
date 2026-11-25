@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const season = seasonParam(sp.season);
-  const goalies = sp.view === "goalies";
+  const posParam = typeof sp.pos === "string" && ["F", "C", "L", "R", "D"].includes(sp.pos) ? sp.pos : "all";
+  const goalies = sp.view === "goalies" || sp.pos === "G";
   const db = getDb();
   const tab = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm font-semibold ${active ? "bg-[var(--navy)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`;
@@ -35,7 +36,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           ? "Every goalie who has played: starts, record, save percentage, goals-against average, shutouts and fantasy points under your own scoring. Click a column to sort it."
           : "Counting stats, power-play and penalty-kill units, 5-on-5 shot share and fantasy points under your own scoring. Click a column to sort it; hover a column name for its definition."}
       </p>
-      {!db ? <SetupNotice /> : goalies ? <GoalieExplorer rows={await goalieSeasonTable(db, season)} /> : <SkaterExplorer rows={await skaterRows(db, season)} />}
+      {!db ? (
+        <SetupNotice />
+      ) : goalies ? (
+        <GoalieExplorer rows={await goalieSeasonTable(db, season)} skatersHref={qs()} />
+      ) : (
+        <SkaterExplorer rows={await skaterRows(db, season)} goaliesHref={qs("goalies")} initialPos={posParam} />
+      )}
     </div>
   );
 }

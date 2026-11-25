@@ -56,6 +56,7 @@ export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2)
       name: sql<string>`${players.firstName} || ' ' || ${players.lastName}`,
       position: players.position,
       team: teams.abbrev,
+      headshotUrl: players.headshotUrl,
       gp: box.gp,
       goals: box.goals,
       assists: box.assists,

@@ -16,6 +16,7 @@ export async function goalieSeasonTable(db: AnyDb, season: number, gameType = 2)
       position: players.position,
       team: teams.abbrev,
       teamLogo: teams.logoUrl,
+      headshotUrl: players.headshotUrl,
       gp: sql<number>`count(*)::int`,
       gs: sql<number>`count(*) filter (where ${playerGameStats.started})::int`,
       wins: sql<number>`count(*) filter (where ${playerGameStats.decision} = 'W')::int`,
