@@ -10,6 +10,7 @@ import type {
 
 export const WEB_API = "https://api-web.nhle.com/v1";
 export const STATS_API = "https://api.nhle.com/stats/rest/en";
+export const HTML_REPORTS = "https://www.nhl.com/scores/htmlreports";
 
 export interface NhlClientOptions {
   /** Minimum ms between requests. The API has no published limit; be polite. */
@@ -50,13 +51,21 @@ export class NhlClient {
   }
 
   async get<T>(url: string): Promise<T> {
+    return (await (await this.request(url)).json()) as T;
+  }
+
+  async getText(url: string): Promise<string> {
+    return (await this.request(url)).text();
+  }
+
+  private async request(url: string): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.lastRequest + this.minIntervalMs - Date.now();
       if (wait > 0) await sleep(wait);
       this.lastRequest = Date.now();
 
       const res = await this.fetchImpl(url, { headers: { "user-agent": this.userAgent } });
-      if (res.ok) return (await res.json()) as T;
+      if (res.ok) return res;
 
       const retryable = res.status === 429 || res.status >= 500;
       if (!retryable || attempt >= this.maxRetries) {
@@ -88,5 +97,16 @@ export class NhlClient {
   }
   shifts(gameId: number) {
     return this.get<ShiftChartResponse>(`${STATS_API}/shiftcharts?cayenneExp=gameId=${gameId}`);
+  }
+  /**
+   * Official HTML time-on-ice report (TH = home, TV = visitor). The shift-chart API is
+   * sometimes empty for whole blocks of games; these reports are the fallback.
+   * Parse with parseShiftReport().
+   */
+  shiftReportHtml(gameId: number, side: "home" | "away") {
+    const season = Math.floor(gameId / 1_000_000);
+    const seasonId = `${season}${season + 1}`;
+    const code = side === "home" ? "TH" : "TV";
+    return this.getText(`${HTML_REPORTS}/${seasonId}/${code}${String(gameId).slice(4)}.HTM`);
   }
 }

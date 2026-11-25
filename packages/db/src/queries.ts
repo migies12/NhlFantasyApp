@@ -84,7 +84,7 @@ export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2)
     .orderBy(desc(box.points));
 }
 
-export async function playerGameLog(db: AnyDb, playerId: number, season: number) {
+export async function playerGameLog(db: AnyDb, playerId: number, season: number, gameType = 2) {
   return db
     .select({
       gameId: games.id,
@@ -104,12 +104,12 @@ export async function playerGameLog(db: AnyDb, playerId: number, season: number)
     })
     .from(playerGameStats)
     .innerJoin(games, eq(games.id, playerGameStats.gameId))
-    .where(and(eq(playerGameStats.playerId, playerId), eq(games.season, season)))
+    .where(and(eq(playerGameStats.playerId, playerId), eq(games.season, season), eq(games.gameType, gameType)))
     .orderBy(desc(games.gameDate));
 }
 
 /** TOI and on-ice shot counts for one player split by strength state. */
-export async function playerStrengthSplits(db: AnyDb, playerId: number, season: number) {
+export async function playerStrengthSplits(db: AnyDb, playerId: number, season: number, gameType = 2) {
   return db
     .select({
       strength: playerGameOnIce.strength,
@@ -121,7 +121,7 @@ export async function playerStrengthSplits(db: AnyDb, playerId: number, season: 
     })
     .from(playerGameOnIce)
     .innerJoin(games, eq(games.id, playerGameOnIce.gameId))
-    .where(and(eq(playerGameOnIce.playerId, playerId), eq(games.season, season)))
+    .where(and(eq(playerGameOnIce.playerId, playerId), eq(games.season, season), eq(games.gameType, gameType)))
     .groupBy(playerGameOnIce.strength);
 }
 
@@ -157,10 +157,10 @@ export async function teamSeasonTable(db: AnyDb, season: number, gameType = 2) {
 }
 
 /** Shot locations for a player's shot map. */
-export async function playerShots(db: AnyDb, playerId: number, season: number) {
+export async function playerShots(db: AnyDb, playerId: number, season: number, gameType = 2) {
   return db.execute(sql`
     select e.x, e.y, e.type, e.shot_distance as "shotDistance", e.shot_type as "shotType"
     from events e join games g on g.id = e.game_id
-    where e.player_id = ${playerId} and g.season = ${season}
+    where e.player_id = ${playerId} and g.season = ${season} and g.game_type = ${gameType}
       and e.type in ('goal','shot-on-goal','missed-shot') and e.x is not null`);
 }

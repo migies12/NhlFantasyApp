@@ -2,6 +2,7 @@ import {
   clockToSeconds,
   type BoxscoreGoalie,
   type BoxscoreSkater,
+  parseShiftReport,
   type NhlClient,
   type PlayByPlayResponse,
   type ScheduleGame,
@@ -171,6 +172,37 @@ function goalieRow(gameId: number, teamId: number, g: BoxscoreGoalie) {
 }
 
 /**
+ * Shifts from the official HTML time-on-ice reports, for games where the shift-chart API is empty
+ * (it was for ~100 games in Nov 2026). Players are matched by team + sweater number via the roster.
+ */
+export async function shiftsFromReports(api: NhlClient, pbp: PlayByPlayResponse): Promise<Shift[]> {
+  const out: Shift[] = [];
+  for (const [side, teamId] of [["home", pbp.homeTeam.id], ["away", pbp.awayTeam.id]] as const) {
+    let html: string;
+    try {
+      html = await api.shiftReportHtml(pbp.id, side);
+    } catch {
+      return []; // report not published yet: leave the game without shifts rather than half of them
+    }
+    const bySweater = new Map(
+      (pbp.rosterSpots ?? []).filter((r) => r.teamId === teamId && r.sweaterNumber != null).map((r) => [r.sweaterNumber!, r.playerId]),
+    );
+    for (const r of parseShiftReport(html)) {
+      const playerId = bySweater.get(r.sweaterNumber);
+      if (playerId == null) continue;
+      out.push({
+        gameId: pbp.id,
+        playerId,
+        teamId,
+        start: (r.period - 1) * 1200 + clockToSeconds(r.startTime),
+        end: (r.period - 1) * 1200 + clockToSeconds(r.endTime),
+      });
+    }
+  }
+  return out;
+}
+
+/**
  * Fetch boxscore, play-by-play and shifts for one finished game, store them,
  * and compute derived on-ice stats. Idempotent: re-running replaces the game's rows.
  */
@@ -186,7 +218,8 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
   await ensurePlayers(db, pbp);
 
   const evs = normalizePlayByPlay(pbp);
-  const sh: Shift[] = shiftRes.data
+  let shiftSource = "shiftcharts";
+  let sh: Shift[] = shiftRes.data
     .filter((r) => r.typeCode === 517)
     .map((r) => ({
       gameId,
@@ -195,6 +228,13 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
       start: (r.period - 1) * 1200 + clockToSeconds(r.startTime),
       end: (r.period - 1) * 1200 + clockToSeconds(r.endTime),
     }));
+  if (sh.length === 0) {
+    sh = await shiftsFromReports(api, pbp);
+    if (sh.length > 0) {
+      shiftSource = "htmlreports";
+      await saveRaw(db, "nhl-html", `shiftreports/${gameId}`, sh, gameId);
+    }
+  }
   const goalieIds = new Set(
     (pbp.rosterSpots ?? []).filter((r) => r.positionCode === "G").map((r) => r.playerId),
   );
@@ -262,7 +302,7 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
       .where(eq(games.id, gameId));
   });
 
-  return { events: evs.length, shifts: sh.length, players: statRows.length };
+  return { events: evs.length, shifts: sh.length, shiftSource, players: statRows.length };
 }
 
 /** Process every finished game that hasn't been processed yet. */
@@ -284,7 +324,7 @@ export async function processPendingGames(db: AnyDb, api: NhlClient, season?: nu
     try {
       const r = await processGame(db, api, id);
       ok++;
-      log(`game ${id}: ${r.events} events, ${r.shifts} shifts, ${r.players} player lines`);
+      log(`game ${id}: ${r.events} events, ${r.shifts} shifts (${r.shiftSource}), ${r.players} player lines`);
     } catch (e) {
       failed.push({ gameId: id, error: String(e) });
       log(`game ${id} failed: ${String(e)}`);

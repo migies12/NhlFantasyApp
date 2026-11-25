@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NhlClient } from "@nhl/api";
-import { games, playerGameOnIce, playerGameStats, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
+import { games, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
 const AWAY = { id: 20, abbrev: "AWY", placeName: { default: "Away" }, commonName: { default: "Wolves" }, score: 0 };
 const spot = (teamId: number, playerId: number, positionCode: string) => ({
-  teamId, playerId, positionCode, firstName: { default: "P" }, lastName: { default: String(playerId) },
+  teamId, playerId, positionCode, sweaterNumber: playerId % 100, firstName: { default: "P" }, lastName: { default: String(playerId) },
 });
 const home = [101, 102, 103, 104, 105];
 const away = [201, 202, 203, 204, 205];
@@ -97,10 +97,45 @@ describe("ingest pipeline (in-memory Postgres)", () => {
     expect(await db.select().from(playerGameStats).where(eq(playerGameStats.gameId, GAME))).toHaveLength(5);
   });
 
+  it("falls back to the HTML shift reports when the shift-chart API is empty", async () => {
+    const report = (ids: number[]) =>
+      ids
+        .map(
+          (p) => `<td class="playerHeading + border">${p % 100} P, ${p}</td></tr>
+<tr><td>1</td><td>1</td><td>0:00 / 20:00</td><td>5:00 / 15:00</td><td>05:00</td><td>&nbsp;</td></tr>`,
+        )
+        .join("\n");
+    const fetchImpl = (async (url: string) => {
+      if (url.includes("shiftcharts")) return new Response(JSON.stringify({ data: [], total: 0 }));
+      if (url.endsWith("TH020100.HTM")) return new Response(report([100, ...home]));
+      if (url.endsWith("TV020100.HTM")) return new Response(report([200, ...away]));
+      return fakeFetch(url);
+    }) as unknown as typeof fetch;
+    const r = await processGame(db, new NhlClient({ fetchImpl, minIntervalMs: 0 }), GAME);
+    expect(r).toMatchObject({ shifts: 12, shiftSource: "htmlreports" });
+    const [oi] = await db
+      .select()
+      .from(playerGameOnIce)
+      .where(and(eq(playerGameOnIce.playerId, 101), eq(playerGameOnIce.strength, "5v5")));
+    expect(oi).toMatchObject({ cf: 2, ca: 1, gf: 1, toiSeconds: 300 });
+  });
+
   it("answers the explorer queries", async () => {
     const skaters = await skaterSeasonTable(db, 20262027);
     expect(skaters[0]).toMatchObject({ playerId: 101, points: 1, cf5v5: 2, ca5v5: 1 });
     const teams = await teamSeasonTable(db, 20262027);
     expect(teams.find((t) => t.abbrev === "HOM")).toMatchObject({ gp: 1, cf: 2, ca: 1, gf: 1 });
+  });
+
+  it("keeps preseason games out of player pages", async () => {
+    await db.insert(games).values({
+      id: 2026010001, season: 20262027, gameType: 1, gameDate: "2026-09-20", startTimeUtc: new Date("2026-09-20T23:00:00Z"),
+      state: "FINAL", homeTeamId: 10, awayTeamId: 20,
+    });
+    await db.insert(playerGameStats).values({ gameId: 2026010001, playerId: 101, teamId: 10, position: "C", goals: 3, points: 3 });
+    await db.insert(playerGameOnIce).values({ gameId: 2026010001, playerId: 101, teamId: 10, strength: "5v5", toiSeconds: 999 });
+    expect((await playerGameLog(db, 101, 20262027)).map((g) => g.gameId)).toEqual([GAME]);
+    const fiveOnFive = (await playerStrengthSplits(db, 101, 20262027)).find((r) => r.strength === "5v5");
+    expect(fiveOnFive?.toiSeconds).toBe(300);
   });
 });
