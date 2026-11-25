@@ -11,6 +11,11 @@ const HELP = `Usage:
                                     confirmed starting goalies, special-teams units (run often)
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games`;
 
+/** One line the auto-refresh status can show. */
+function summarize(r: { scheduled: number; ok: number; failed: unknown[]; starters: number; units: number }) {
+  console.log(`${r.ok} new games processed, ${r.failed.length} failed, ${r.starters} confirmed starters, ${r.units} unit spots, ${r.scheduled} games on the schedule checked`);
+}
+
 async function main() {
   const [cmd, arg] = process.argv.slice(2);
   const db = createDb();
@@ -27,7 +32,7 @@ async function main() {
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
         return { scheduled, ...res, starters, units };
-      });
+      }).then(summarize);
       break;
     case "today":
       await recordRun(db, "today", async () => {
@@ -36,7 +41,7 @@ async function main() {
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
         return { scheduled, ...res, starters, units };
-      });
+      }).then(summarize);
       break;
     case "units":
       console.log({ assigned: await syncSpecialTeams(db, Number(arg ?? seasonForDate(new Date()))) });

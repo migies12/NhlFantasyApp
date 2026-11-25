@@ -32,9 +32,26 @@ Other ingest commands:
 
 ```bash
 pnpm ingest daily             # last 3 days + next 2 weeks of schedule, standings, rosters, finished games
+pnpm ingest today             # quick game-day refresh: scores, finished games, confirmed starters, PP/PK units
+pnpm ingest units             # recompute PP1/PP2/PK1/PK2 from each team's last 5 games
 pnpm ingest season 20252026   # backfill a past season
 pnpm ingest game 2026020100   # reprocess one game
 ```
+
+## Auto-refresh on game days (Mac)
+
+Special-teams units, finished games and confirmed starting goalies update when `pnpm ingest today` runs.
+To have your Mac run it every 30 minutes while you're logged in:
+
+```bash
+pnpm refresh:on       # install and start the background job (runs once right away)
+pnpm refresh:status   # on/off, when it last ran and what happened
+pnpm refresh:off      # stop it and remove it
+```
+
+It's a macOS LaunchAgent (`~/Library/LaunchAgents/com.rinklab.refresh.plist`) that runs
+`scripts/refresh-job.sh` from this folder. Logs go to `.logs/refresh.log` and the last result to
+`.logs/last-run.json`. If Docker/Postgres isn't running it records "skipped" and does nothing else.
 
 ## Tests
 

@@ -9,7 +9,10 @@
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @nhl/db generate",
     "db:migrate": "pnpm --filter @nhl/db migrate",
-    "ingest": "pnpm --filter @nhl/ingest start"
+    "ingest": "pnpm --filter @nhl/ingest start",
+    "refresh:on": "zsh scripts/refresh-ctl.sh on",
+    "refresh:off": "zsh scripts/refresh-ctl.sh off",
+    "refresh:status": "zsh scripts/refresh-ctl.sh status"
   },
   "devDependencies": {
     "turbo": "^2.11.13",
