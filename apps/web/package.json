@@ -13,7 +13,9 @@
   "dependencies": {
     "@nhl/api": "workspace:*",
     "@nhl/db": "workspace:*",
+    "@nhl/league": "workspace:*",
     "@nhl/stats": "workspace:*",
+    "better-auth": "^1.7.28",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -21,10 +23,10 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "tailwindcss": "^4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vitest": "^5.1.2"
   }
