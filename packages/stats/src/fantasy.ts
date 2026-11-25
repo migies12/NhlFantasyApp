@@ -36,6 +36,25 @@ export const SCORABLE_STATS = {
 } as const;
 
 export type ScorableStat = keyof typeof SCORABLE_STATS;
+
+/** How scoring is grouped for people: skater and goalie stats score separately. */
+export const SCORING_SECTIONS: { id: "skater" | "goalie"; label: string; description: string; stats: ScorableStat[] }[] = [
+  {
+    id: "skater",
+    label: "Skater scoring",
+    description: "Points for forwards and defensemen.",
+    stats: ["goals", "assists", "points", "plusMinus", "pim", "ppg", "ppa", "ppp", "shg", "shp", "gwg", "sog", "hits", "blocks", "fow", "fol", "takeaways", "giveaways", "toiMinutes", "ixg", "cfOnIce5v5"],
+  },
+  {
+    id: "goalie",
+    label: "Goalie scoring",
+    description: "Points for goalies. Skater stats never count for goalies, and goalie stats never count for skaters.",
+    stats: ["wins", "losses", "otl", "saves", "goalsAgainst", "shutouts"],
+  },
+];
+
+/** Stats the scoring list knows about but the app doesn't load yet, so they always score 0 for now. */
+export const NOT_TRACKED_YET: ReadonlySet<ScorableStat> = new Set<ScorableStat>(["ppa", "ppp", "shg", "shp", "gwg", "fow", "fol", "ixg"]);
 export type StatLine = Partial<Record<ScorableStat, number>>;
 export type ScoringRules = Partial<Record<ScorableStat, number>>;
 

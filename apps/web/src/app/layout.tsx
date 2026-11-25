@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4">
             <Wordmark />
             <span className="flex items-center gap-5 overflow-x-auto">
-              <NavLink href="/">Skaters</NavLink>
+              <NavLink href="/">Players</NavLink>
               <NavLink href="/teams">Teams</NavLink>
               <NavLink href="/fantasy">Fantasy scoring</NavLink>
               <NavLink href="/leagues">Leagues</NavLink>

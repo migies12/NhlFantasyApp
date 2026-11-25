@@ -1,5 +1,6 @@
 "use client";
-import { PRESETS, SCORABLE_STATS, type ScorableStat, type ScoringRules } from "@nhl/stats";
+import { PRESETS, type ScorableStat, type ScoringRules } from "@nhl/stats";
+import { ScoringFields } from "../ScoringFields";
 import { useState, useTransition } from "react";
 import { updateScoringAction } from "@/app/leagues/actions";
 import { btnCls, FormError, inputCls, primaryBtnCls } from "../ui";
@@ -32,21 +33,7 @@ export function ScoringEditor({ leagueId, rules, inSetup }: { leagueId: string; 
         ))}
         <button type="button" onClick={() => setDraft({})} className={btnCls}>Clear</button>
       </div>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
-        {(Object.entries(SCORABLE_STATS) as [ScorableStat, string][]).map(([k, label]) => (
-          <label key={k} className="flex items-center justify-between gap-3 text-sm">
-            <span>{label}</span>
-            <input
-              type="number"
-              step="0.05"
-              value={draft[k] ?? ""}
-              placeholder="0"
-              onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
-              className={`${inputCls} num w-24 text-right`}
-            />
-          </label>
-        ))}
-      </div>
+      <ScoringFields value={(k) => draft[k] ?? ""} onChange={(k, v) => setDraft({ ...draft, [k]: v })} inputClassName={inputCls} />
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={pending} className={primaryBtnCls}>{pending ? "Saving…" : "Save scoring"}</button>
         {msg?.ok && <span className="text-sm text-[var(--text-secondary)]">{msg.text}</span>}

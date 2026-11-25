@@ -11,6 +11,7 @@ export function skaterStatLine(r: {
   };
 }
 
-export function goalieStatLine(r: { wins: number; losses: number; otl: number; saves: number; goalsAgainst: number; shutouts: number; toiSeconds: number }): StatLine {
-  return { wins: r.wins, losses: r.losses, otl: r.otl, saves: r.saves, goalsAgainst: r.goalsAgainst, shutouts: r.shutouts, toiMinutes: r.toiSeconds / 60 };
+/** Goalies score only on goalie stats (see SCORING_SECTIONS). */
+export function goalieStatLine(r: { wins: number; losses: number; otl: number; saves: number; goalsAgainst: number; shutouts: number }): StatLine {
+  return { wins: r.wins, losses: r.losses, otl: r.otl, saves: r.saves, goalsAgainst: r.goalsAgainst, shutouts: r.shutouts };
 }

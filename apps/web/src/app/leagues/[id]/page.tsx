@@ -1,6 +1,6 @@
-import { skaterSeasonTable } from "@nhl/db";
-import { getLeagueView, isLeagueError, listInvites } from "@nhl/league";
-import { rankByFantasyPoints, SCORABLE_STATS, type ScorableStat } from "@nhl/stats";
+import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
+import { getLeagueView, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
+import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
@@ -34,6 +34,10 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
     (await skaterSeasonTable(db, league.season)).map((r) => ({ ...r, line: skaterLine(r) })),
     rules,
   ).slice(0, 25);
+  const topGoalies = rankByFantasyPoints(
+    (await goalieSeasonTable(db, league.season)).map((r) => ({ ...r, line: goalieStatLine(r) })),
+    rules,
+  ).slice(0, 10);
   const commissioner = view.members.find((m) => m.role === "commissioner");
 
   return (
@@ -90,14 +94,28 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             In effect since {scoring?.effectiveFrom ?? "–"}
             {view.scoringVersions.length > 1 ? ` · ${view.scoringVersions.length} versions this season` : ""}
           </p>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
-            {(Object.keys(SCORABLE_STATS) as ScorableStat[]).filter((k) => rules[k] !== undefined).map((k) => [k, rules[k]!] as const).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-2">
-                <dt>{SCORABLE_STATS[k]}</dt>
-                <dd className="num">{v > 0 ? `+${v}` : v}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="space-y-3">
+            {SCORING_SECTIONS.map((section) => {
+              const set = section.stats.filter((k) => rules[k] !== undefined);
+              return (
+                <div key={section.id}>
+                  <h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
+                  {set.length === 0 ? (
+                    <p className="text-sm text-[var(--text-secondary)]">Nothing scores yet.</p>
+                  ) : (
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+                      {set.map((k) => (
+                        <div key={k} className="flex justify-between gap-2">
+                          <dt>{SCORABLE_STATS[k]}</dt>
+                          <dd className="num">{rules[k]! > 0 ? `+${rules[k]}` : rules[k]}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </div>
 
@@ -110,7 +128,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
       <section className={cardCls}>
         <h2 className="mb-1 font-semibold">Top skaters with this league&apos;s scoring</h2>
-        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date. Rosters and the draft come next, so this is every NHL skater for now.</p>
+        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date, every NHL skater. See the Players page for who&apos;s available.</p>
         <table className="w-full text-sm">
           <thead className="text-left text-[var(--text-secondary)]">
             <tr><th className="py-1 font-normal">#</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
@@ -123,6 +141,30 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
                 <td>{r.position}</td>
                 <td>{r.team ?? "–"}</td>
                 <td className="num text-right">{r.gp}</td>
+                <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>
+                <td className="num text-right">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className={cardCls}>
+        <h2 className="mb-1 font-semibold">Top goalies with this league&apos;s scoring</h2>
+        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date. Goalies score only on the goalie section of your scoring.</p>
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--text-secondary)]">
+            <tr><th className="py-1 font-normal">#</th><th className="font-normal">Goalie</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">W</th><th className="text-right font-normal">SV%</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
+          </thead>
+          <tbody>
+            {topGoalies.map((r) => (
+              <tr key={r.playerId} className="border-t border-[var(--grid)]">
+                <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
+                <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
+                <td>{r.team ?? "–"}</td>
+                <td className="num text-right">{r.gp}</td>
+                <td className="num text-right">{r.wins}</td>
+                <td className="num text-right">{r.shotsAgainst ? (r.saves / r.shotsAgainst).toFixed(3).replace(/^0/, "") : "–"}</td>
                 <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>
                 <td className="num text-right">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
               </tr>

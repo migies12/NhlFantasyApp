@@ -116,3 +116,12 @@ describe("fantasy", () => {
     expect(r.map((x) => [x.id, x.rank])).toEqual([[2, 1], [1, 2]]);
   });
 });
+
+import { SCORABLE_STATS as ALL_STATS, SCORING_SECTIONS } from "./fantasy";
+describe("scoring sections", () => {
+  it("cover every scorable stat exactly once", () => {
+    const listed = SCORING_SECTIONS.flatMap((s) => s.stats);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual(Object.keys(ALL_STATS).sort());
+  });
+});
