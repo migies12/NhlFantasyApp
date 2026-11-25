@@ -10,3 +10,4 @@ export * from "./profiles";
 export * from "./schedule";
 export * from "./lineup";
 export * from "./standings";
+export * from "./bracket";

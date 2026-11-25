@@ -9,6 +9,7 @@ import { LeagueError } from "./errors";
 import { profilesFor } from "./profileService";
 import { imageUrl } from "./profiles";
 import { isActiveSlot } from "./lineup";
+import { advancePlayoffs, bracketView } from "./playoffService";
 import { addDaysIso, effectivePlayoffTeams } from "./schedule";
 import { computeStandings, type FinalMatchup, type StandingRow } from "./standings";
 import { lineupFor, nhlToday } from "./lineupService";
@@ -145,6 +146,7 @@ export async function finalizeDueWeeks(db: AnyDb, leagueId: string, now = new Da
   const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
   const h2h = readSettings(l?.settings).h2h;
   let done = 0;
+  if (due.length && due[0]!.kind === "playoff") await advancePlayoffs(db, leagueId, await standingsFromDb(db, leagueId), now);
   for (const w of due) {
     const [pending] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -177,6 +179,7 @@ export async function finalizeDueWeeks(db: AnyDb, leagueId: string, now = new Da
       await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "season.week_final", payload: { week: w.week } });
     });
     done++;
+    await advancePlayoffs(db, leagueId, await standingsFromDb(db, leagueId), now);
   }
   return done;
 }
@@ -369,3 +372,11 @@ export async function teamSeasonLog(db: AnyDb, leagueId: string, teamId: string,
     return { matchupId: m.id, week: m.week, kind: m.kind, opponent: opp ? { id: opp.id, name: opp.name } : null, points: mine, opponentPoints: theirs, result };
   });
 }
+
+/** The playoff bracket (empty rounds until the regular season ends). */
+export async function getPlayoffs(db: AnyDb, leagueId: string, userId: string, now = new Date()) {
+  await requireMember(db, leagueId, userId);
+  await finalizeDueWeeks(db, leagueId, now);
+  return bracketView(db, leagueId, await standingsFromDb(db, leagueId), userId);
+}
+export type PlayoffsView = Awaited<ReturnType<typeof getPlayoffs>>;

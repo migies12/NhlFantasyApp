@@ -1,5 +1,5 @@
 import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
-import { getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
+import { championOf, getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
 import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,8 +39,10 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
     (await goalieSeasonTable(db, league.season)).map((r) => ({ ...r, line: goalieStatLine(r) })),
     rules,
   ).slice(0, 10);
-  const board = league.status === "active" ? await getScoreboard(db, id, user.id) : null;
+  const board = league.status === "active" || league.status === "complete" ? await getScoreboard(db, id, user.id) : null;
   const standings = board?.week ? await getStandings(db, id, user.id) : null;
+  const championId = league.status === "complete" ? await championOf(db, id) : null;
+  const champion = championId ? teams.find((t) => t.id === championId) ?? null : null;
   const myMatchup = board?.matchups.find((m) => m.home?.mine || m.away?.mine) ?? null;
   const commissioner = view.members.find((m) => m.role === "commissioner");
 
@@ -59,6 +61,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           </Link>
           <Link href={`/leagues/${id}/scoreboard`} className={btnCls}>Scoreboard</Link>
           <Link href={`/leagues/${id}/standings`} className={btnCls}>Standings</Link>
+          <Link href={`/leagues/${id}/playoffs`} className={btnCls}>Playoffs</Link>
           <Link href={`/leagues/${id}/schedule`} className={btnCls}>Schedule</Link>
           <Link href={`/leagues/${id}/players`} className={btnCls}>Players</Link>
           <Link href={`/leagues/${id}/waivers`} className={btnCls}>Waivers</Link>
@@ -66,6 +69,12 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         </div>
       </header>
 
+      {champion && (
+        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--series-1)]`}>
+          <span className="text-2xl" aria-hidden>🏆</span>
+          <span className="font-display text-lg font-bold">{champion.name} won the league</span>
+        </Link>
+      )}
       {myMatchup && board?.week && (
         <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className={`${cardCls} flex flex-wrap items-center gap-4 hover:border-[var(--text-secondary)]`}>
           <span className="text-sm font-semibold text-[var(--text-secondary)]">{board.week.kind === "playoff" ? "Playoffs, " : ""}Week {board.week.week}{board.week.final ? " · Final" : board.today < board.week.start ? " · Up next" : " · Live"}</span>
