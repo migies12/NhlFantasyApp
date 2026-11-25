@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  acceptInvite, createInvite, createLeague, eligibleSlots, getLineup, nhlToday, resolveLineup, saveLineup, startActive,
+  acceptInvite, autoSetWeek, createInvite, createLeague, eligibleSlots, getLineup, nhlToday, resolveLineup, saveLineup, startActive,
   startActivePlayers, updateLeagueSettings, validateLineup, type Assignment, type RosterSlots,
 } from "./index";
 
@@ -104,11 +104,44 @@ describe("lineup service (PGlite)", () => {
     expect((await getLineup(db, migTeam, "mig", today, now)).players.find((p) => p.playerId === 3)!.slot).toBe("BN");
   });
 
+  it("auto-sets the rest of the week, only for the manager", async () => {
+    await expect(autoSetWeek(db, migTeam, "pal", today, now)).rejects.toMatchObject({ code: "forbidden" });
+    const { days } = await autoSetWeek(db, migTeam, "mig", today, now);
+    expect(days[0]).toBe(today);
+    expect(days).toHaveLength(7); // no league weeks here: today plus six days
+    const v = await getLineup(db, migTeam, "mig", today, now);
+    expect(v.players.find((p) => p.playerId === 1)!.locked).toBe(true); // locked player untouched
+    expect(v.players.find((p) => p.playerId === 3)!.slot).toBe("LW"); // plays tonight at 10, starts
+  });
+
   it("carries a saved day forward and Start Active fills slots", async () => {
     const tomorrow = "2026-11-26";
     const next = await startActivePlayers(db, migTeam, "mig", tomorrow, now);
     expect(next).toHaveLength(6);
     const t = await getLineup(db, migTeam, "mig", "2026-11-27", now);
     expect(t.players.map((p) => p.slot).sort()).toEqual(next.map((a) => a.slot).sort());
+  });
+});
+
+import { optimizeDay } from "./lineup";
+describe("optimizeDay", () => {
+  const s: RosterSlots = { C: 1, LW: 1, RW: 0, D: 1, UTIL: 1, G: 1, BN: 2, IR: 0 };
+  const cur: Assignment[] = [
+    { playerId: 1, slot: "C" }, { playerId: 2, slot: "UTIL" }, { playerId: 3, slot: "LW" },
+    { playerId: 4, slot: "D" }, { playerId: 5, slot: "G" }, { playerId: 6, slot: "BN" },
+  ];
+  const value = (id: number) => ({ 1: 3, 2: 1, 6: 2 })[id] ?? 1;
+  it("starts the best players who play, benches the idle", () => {
+    const next = optimizeDay(roster, cur, s, new Set([1, 2, 6, 4]), new Set(), value);
+    expect(next.find((a) => a.playerId === 1)!.slot).toBe("C");
+    expect(next.find((a) => a.playerId === 6)!.slot).toBe("UTIL"); // 6 beats 2
+    expect(next.find((a) => a.playerId === 2)!.slot).toBe("BN");
+    expect(next.find((a) => a.playerId === 3)!.slot).toBe("BN"); // no game
+    expect(() => validateLineup(roster, next, s)).not.toThrow();
+  });
+  it("never moves locked players", () => {
+    const next = optimizeDay(roster, cur, s, new Set([6]), new Set([2]), value);
+    expect(next.find((a) => a.playerId === 2)!.slot).toBe("UTIL");
+    expect(next.find((a) => a.playerId === 6)!.slot).toBe("C");
   });
 });

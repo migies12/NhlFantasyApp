@@ -106,3 +106,45 @@ export function startActive(roster: LineupPlayer[], current: Assignment[], slots
   }
   return next;
 }
+
+/**
+ * The best lineup for one day: locked players stay put; among the rest, players with a game that day
+ * fill active slots best-first (own position, then UTIL); everyone else sits on the bench (or an
+ * open active slot if the bench is full). Players on IR stay on IR.
+ * @param value expected points per game, used to pick who starts when there are more players than slots
+ */
+export function optimizeDay(
+  roster: LineupPlayer[],
+  current: Assignment[],
+  slots: RosterSlots,
+  playsToday: Set<number>,
+  locked: Set<number>,
+  value: (playerId: number) => number,
+): Assignment[] {
+  const free: Record<RosterSlot, number> = { ...slots };
+  const out = new Map<number, RosterSlot>();
+  const pos = (id: number) => asPosition(roster.find((r) => r.playerId === id)?.position ?? "C");
+  // Locked players and IR stay where they are.
+  for (const a of current) {
+    if (locked.has(a.playerId) || a.slot === "IR") {
+      out.set(a.playerId, a.slot);
+      free[a.slot]--;
+    }
+  }
+  const open = roster.map((r) => r.playerId).filter((id) => !out.has(id));
+  const starters = open.filter((id) => playsToday.has(id)).sort((a, b) => value(b) - value(a));
+  for (const id of starters) {
+    const slot = eligibleSlots(pos(id)).filter(isActiveSlot).find((s) => free[s] > 0);
+    if (slot) {
+      out.set(id, slot);
+      free[slot]--;
+    }
+  }
+  for (const id of open.filter((x) => !out.has(x))) {
+    const slot: RosterSlot | undefined = free.BN > 0 ? "BN" : eligibleSlots(pos(id)).find((s) => free[s] > 0);
+    const s = slot ?? "BN";
+    out.set(id, s);
+    free[s]--;
+  }
+  return roster.map((r) => ({ playerId: r.playerId, slot: out.get(r.playerId)! }));
+}
