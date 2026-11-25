@@ -57,6 +57,13 @@
       "when": 1795638863145,
       "tag": "0007_fresh_jack_power",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795639059513,
+      "tag": "0008_odd_slapstick",
+      "breakpoints": true
     }
   ]
 }

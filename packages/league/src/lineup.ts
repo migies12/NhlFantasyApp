@@ -1,0 +1,108 @@
+/** Pure daily-lineup rules: slot eligibility, carry-over, validation and Start Active Players. */
+import { asPosition, placePlayers, type NhlPosition } from "./draft";
+import { LeagueError } from "./errors";
+import type { RosterSlot, RosterSlots } from "./settings";
+
+export const ACTIVE_SLOTS: RosterSlot[] = ["C", "LW", "RW", "D", "UTIL", "G"];
+export const isActiveSlot = (s: RosterSlot) => ACTIVE_SLOTS.includes(s);
+
+/** Which slots a player of this NHL position may fill. */
+export function eligibleSlots(pos: NhlPosition): RosterSlot[] {
+  const own: Record<NhlPosition, RosterSlot> = { C: "C", L: "LW", R: "RW", D: "D", G: "G" };
+  return pos === "G" ? ["G", "BN", "IR"] : [own[pos], "UTIL", "BN", "IR"];
+}
+
+export interface LineupPlayer {
+  playerId: number;
+  position: string;
+}
+
+export interface Assignment {
+  playerId: number;
+  slot: RosterSlot;
+}
+
+/**
+ * The lineup for a day: the saved (or carried-over) assignment for players still on the roster,
+ * then anyone new placed into what is left (their own slot, UTIL, bench, IR last).
+ */
+export function resolveLineup(roster: LineupPlayer[], saved: Assignment[], slots: RosterSlots): Assignment[] {
+  const onRoster = new Set(roster.map((p) => p.playerId));
+  const free: Record<RosterSlot, number> = { ...slots };
+  const out: Assignment[] = [];
+  const kept = new Set<number>();
+  for (const a of saved) {
+    const p = roster.find((r) => r.playerId === a.playerId);
+    if (!p || !onRoster.has(a.playerId) || kept.has(a.playerId)) continue;
+    if (free[a.slot] > 0 && eligibleSlots(asPosition(p.position)).includes(a.slot)) {
+      free[a.slot]--;
+      out.push(a);
+      kept.add(a.playerId);
+    }
+  }
+  const rest = roster.filter((p) => !kept.has(p.playerId));
+  const { placed } = placePlayers({ ...free, IR: 0 }, rest.map((p) => asPosition(p.position)));
+  rest.forEach((p, i) => {
+    let slot = placed[i] ?? null;
+    if (!slot && free.IR > 0) slot = "IR";
+    if (slot) {
+      free[slot]--;
+      out.push({ playerId: p.playerId, slot });
+    } else out.push({ playerId: p.playerId, slot: "BN" }); // over the limit: shown on the bench, flagged by validateLineup
+  });
+  return out;
+}
+
+/** Throws unless every rostered player has exactly one slot he may play, within each slot's size. */
+export function validateLineup(roster: LineupPlayer[], next: Assignment[], slots: RosterSlots): void {
+  const ids = new Set(roster.map((p) => p.playerId));
+  const seen = new Set<number>();
+  const used: Partial<Record<RosterSlot, number>> = {};
+  for (const a of next) {
+    if (!ids.has(a.playerId)) throw new LeagueError("invalid_input", "That player isn't on this team.");
+    if (seen.has(a.playerId)) throw new LeagueError("invalid_input", "A player can only be in one slot.");
+    seen.add(a.playerId);
+    const p = roster.find((r) => r.playerId === a.playerId)!;
+    if (!(a.slot in slots) || !eligibleSlots(asPosition(p.position)).includes(a.slot)) {
+      throw new LeagueError("invalid_input", `A ${p.position} can't play ${a.slot}.`);
+    }
+    used[a.slot] = (used[a.slot] ?? 0) + 1;
+    if (used[a.slot]! > slots[a.slot]) throw new LeagueError("invalid_input", `Only ${slots[a.slot]} ${a.slot} spot${slots[a.slot] === 1 ? "" : "s"}.`);
+  }
+  if (seen.size !== ids.size) throw new LeagueError("invalid_input", "Every player on the roster needs a slot.");
+}
+
+/** Locked players (game started) must keep the slot they had; nobody may move into or out of their place. */
+export function assertLocksKept(before: Assignment[], next: Assignment[], locked: Set<number>): void {
+  for (const id of locked) {
+    const was = before.find((a) => a.playerId === id)?.slot;
+    const now = next.find((a) => a.playerId === id)?.slot;
+    if (was !== now) throw new LeagueError("invalid_input", "That player's game has started, so he's locked for today.");
+  }
+}
+
+/**
+ * Start Active Players: move bench players who play today into open active slots (best first,
+ * in the order given), and swap out active players with no game for benched players who have one.
+ * Locked players never move.
+ */
+export function startActive(roster: LineupPlayer[], current: Assignment[], slots: RosterSlots, playsToday: Set<number>, locked: Set<number>): Assignment[] {
+  const next = current.map((a) => ({ ...a }));
+  const pos = (id: number) => asPosition(roster.find((r) => r.playerId === id)?.position ?? "C");
+  const count = (s: RosterSlot) => next.filter((a) => a.slot === s).length;
+  for (const bench of next.filter((a) => a.slot === "BN" && playsToday.has(a.playerId) && !locked.has(a.playerId))) {
+    const options = eligibleSlots(pos(bench.playerId)).filter(isActiveSlot);
+    const open = options.find((s) => count(s) < slots[s]);
+    if (open) {
+      bench.slot = open;
+      continue;
+    }
+    // Swap with an active player who has no game today.
+    const idle = next.find((a) => options.includes(a.slot) && !playsToday.has(a.playerId) && !locked.has(a.playerId));
+    if (idle) {
+      idle.slot = "BN";
+      bench.slot = options.find((s) => count(s) < slots[s]) ?? options[0]!;
+    }
+  }
+  return next;
+}

@@ -572,3 +572,20 @@ export const matchups = pgTable(
   },
   (t) => [index("matchups_league_week_idx").on(t.leagueId, t.week)],
 );
+
+/**
+ * Daily lineups. Rows exist only for days a manager saved; other days carry over from the
+ * latest saved day before them (see resolveLineup in @nhl/league).
+ */
+export const lineupEntries = pgTable(
+  "lineup_entries",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    /** RosterSlot: C, LW, RW, D, UTIL, G, BN or IR */
+    slot: text("slot").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.day, t.playerId] }), index("lineup_entries_team_day_idx").on(t.teamId, t.day)],
+);

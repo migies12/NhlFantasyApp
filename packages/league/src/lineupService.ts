@@ -1,0 +1,140 @@
+/** Daily lineup use cases. Locks are checked here, on the server, for every save. */
+import { fantasyTeams, games, leagueMembers, leagues, lineupEntries, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { LeagueError } from "./errors";
+import { assertLocksKept, isActiveSlot, resolveLineup, startActive, validateLineup, type Assignment, type LineupPlayer } from "./lineup";
+import { addDaysIso } from "./schedule";
+import { readSettings, type RosterSlot } from "./settings";
+import type { AnyDb } from "./service";
+
+type Tx = Parameters<Parameters<AnyDb["transaction"]>[0]>[0];
+type Q = AnyDb | Tx;
+
+/** Today's date on the NHL's calendar (Eastern time), which is how game dates are stored. */
+export function nhlToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Players on the team at any point during `day` (Eastern), in the order they joined. */
+async function rosterOn(db: Q, teamId: string, day: string) {
+  const dayStart = new Date(`${day}T05:00:00Z`); // midnight Eastern (standard time; close enough for a roster cut-off)
+  const dayEnd = new Date(`${addDaysIso(day, 1)}T05:00:00Z`);
+  return db
+    .select({
+      playerId: players.id,
+      name: sql<string>`${players.firstName} || ' ' || ${players.lastName}`,
+      position: players.position,
+      nhlTeamId: players.currentTeamId,
+      nhlTeam: nhlTeams.abbrev,
+      nhlLogo: nhlTeams.logoUrl,
+      headshotUrl: players.headshotUrl,
+    })
+    .from(rosterEntries)
+    .innerJoin(players, eq(players.id, rosterEntries.playerId))
+    .leftJoin(nhlTeams, eq(nhlTeams.id, players.currentTeamId))
+    .where(and(eq(rosterEntries.teamId, teamId), lt(rosterEntries.acquiredAt, dayEnd), or(isNull(rosterEntries.releasedAt), gte(rosterEntries.releasedAt, dayStart))))
+    .orderBy(rosterEntries.acquiredAt, rosterEntries.id);
+}
+
+/** The saved lineup for `day`, or the latest saved day before it (carry-over). */
+async function savedLineup(db: Q, teamId: string, day: string): Promise<Assignment[]> {
+  const [latest] = await db
+    .select({ day: lineupEntries.day })
+    .from(lineupEntries)
+    .where(and(eq(lineupEntries.teamId, teamId), lte(lineupEntries.day, day)))
+    .orderBy(desc(lineupEntries.day))
+    .limit(1);
+  if (!latest) return [];
+  const rows = await db.select().from(lineupEntries).where(and(eq(lineupEntries.teamId, teamId), eq(lineupEntries.day, latest.day)));
+  return rows.map((r) => ({ playerId: r.playerId, slot: r.slot as RosterSlot }));
+}
+
+/** NHL games on `day` keyed by NHL team id: opponent, start time and whether it has started. */
+async function gamesOn(db: Q, day: string, now: Date) {
+  const rows = await db
+    .select({ id: games.id, home: games.homeTeamId, away: games.awayTeamId, start: games.startTimeUtc, state: games.state, homeScore: games.homeScore, awayScore: games.awayScore })
+    .from(games)
+    .where(and(eq(games.gameDate, day), inArray(games.gameType, [2, 3])));
+  const abbrevs = new Map((await db.select({ id: nhlTeams.id, abbrev: nhlTeams.abbrev }).from(nhlTeams)).map((t) => [t.id, t.abbrev]));
+  const byTeam = new Map<number, { gameId: number; opponent: string; home: boolean; start: string | null; started: boolean; state: string; score: string | null }>();
+  for (const g of rows) {
+    const started = !["FUT", "PRE"].includes(g.state) || (!!g.start && g.start.getTime() <= now.getTime());
+    const score = g.homeScore != null && g.awayScore != null && started ? `${g.awayScore}-${g.homeScore}` : null;
+    byTeam.set(g.home, { gameId: g.id, opponent: abbrevs.get(g.away) ?? "?", home: true, start: g.start?.toISOString() ?? null, started, state: g.state, score });
+    byTeam.set(g.away, { gameId: g.id, opponent: abbrevs.get(g.home) ?? "?", home: false, start: g.start?.toISOString() ?? null, started, state: g.state, score });
+  }
+  return byTeam;
+}
+
+async function teamContext(db: Q, teamId: string, userId: string) {
+  const [team] = await db.select().from(fantasyTeams).where(eq(fantasyTeams.id, teamId));
+  if (!team) throw new LeagueError("not_found", "Team not found.");
+  const [m] = await db.select({ role: leagueMembers.role }).from(leagueMembers).where(and(eq(leagueMembers.leagueId, team.leagueId), eq(leagueMembers.userId, userId)));
+  if (!m) throw new LeagueError("not_found", "Team not found.");
+  const [l] = await db.select().from(leagues).where(eq(leagues.id, team.leagueId));
+  return { team, league: { ...l!, settings: readSettings(l!.settings) }, own: team.managerUserId === userId };
+}
+
+/** Everything the lineup page needs for one team and day. Shared with scoring (step 4). */
+export async function lineupFor(db: Q, teamId: string, day: string, slots: ReturnType<typeof readSettings>["roster"], now: Date) {
+  const roster = await rosterOn(db, teamId, day);
+  const assignments = resolveLineup(roster as LineupPlayer[], await savedLineup(db, teamId, day), slots);
+  const gameByTeam = await gamesOn(db, day, now);
+  const today = nhlToday(now);
+  const rows = roster.map((p) => {
+    const game = p.nhlTeamId ? gameByTeam.get(p.nhlTeamId) ?? null : null;
+    const locked = day < today || (day === today && !!game?.started);
+    return { ...p, slot: assignments.find((a) => a.playerId === p.playerId)!.slot, game, locked };
+  });
+  return { roster, assignments, rows };
+}
+
+export async function getLineup(db: AnyDb, teamId: string, userId: string, day?: string, now = new Date()) {
+  const { team, league, own } = await teamContext(db, teamId, userId);
+  const d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : nhlToday(now);
+  const { rows } = await lineupFor(db, teamId, d, league.settings.roster, now);
+  const today = nhlToday(now);
+  return {
+    team: { id: team.id, name: team.name, leagueId: team.leagueId },
+    day: d,
+    today,
+    slots: league.settings.roster,
+    editable: own && d >= today && league.status !== "setup",
+    players: rows.map((r) => ({ ...r, active: isActiveSlot(r.slot) })),
+  };
+}
+export type LineupView = Awaited<ReturnType<typeof getLineup>>;
+
+async function writeDay(tx: Tx, leagueId: string, teamId: string, day: string, next: Assignment[]) {
+  await tx.delete(lineupEntries).where(and(eq(lineupEntries.teamId, teamId), eq(lineupEntries.day, day)));
+  if (next.length) await tx.insert(lineupEntries).values(next.map((a) => ({ leagueId, teamId, day, playerId: a.playerId, slot: a.slot })));
+}
+
+/** Saves a full lineup for one day. Only the team's manager, only today or later, locked players unchanged. */
+export async function saveLineup(db: AnyDb, teamId: string, userId: string, day: string, next: Assignment[], now = new Date()) {
+  const { league, own } = await teamContext(db, teamId, userId);
+  if (!own) throw new LeagueError("forbidden", "You can only set your own lineup.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
+  await db.transaction(async (tx) => {
+    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now);
+    validateLineup(roster as LineupPlayer[], next, league.settings.roster);
+    assertLocksKept(assignments, next, new Set(rows.filter((r) => r.locked).map((r) => r.playerId)));
+    await writeDay(tx, league.id, teamId, day, next);
+  });
+}
+
+/** Fills open active slots with bench players who play that day. Returns the new lineup. */
+export async function startActivePlayers(db: AnyDb, teamId: string, userId: string, day: string, now = new Date()) {
+  const { league, own } = await teamContext(db, teamId, userId);
+  if (!own) throw new LeagueError("forbidden", "You can only set your own lineup.");
+  if (day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
+  return db.transaction(async (tx) => {
+    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now);
+    const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
+    const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
+    const next = startActive(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked);
+    validateLineup(roster as LineupPlayer[], next, league.settings.roster);
+    await writeDay(tx, league.id, teamId, day, next);
+    return next;
+  });
+}
