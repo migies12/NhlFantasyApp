@@ -23,8 +23,9 @@ export function ShotMap({ shots }: { shots: Shot[] }) {
         <span className="flex items-center gap-1"><svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--series-1)" /></svg> Shot or miss ({norm.length - goals})</span>
         <span className="flex items-center gap-1"><svg width="12" height="12"><circle cx="6" cy="6" r="5.5" fill="var(--series-2)" /></svg> Goal ({goals})</span>
       </div>
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-xl" role="img" aria-label="Shot map" onMouseLeave={() => setHover(null)}>
+      {/* The tooltip is positioned in % of this wrapper, so it must be exactly the SVG's size. */}
+      <div className="relative w-full max-w-xl">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label="Shot map" onMouseLeave={() => setHover(null)}>
           {/* Offensive half of the rink: centre red line at x=0, blue line at 25 ft, goal line at 89 ft. */}
           <path d={`M0,0 H${W - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W},${28 * S} V${H - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W - 28 * S},${H} H0 Z`} fill="var(--ice)" stroke="var(--ice-line)" strokeWidth={3} />
           <rect x={0} y={0} width={S} height={H} fill="var(--rink-red)" fillOpacity={0.55} />
@@ -41,12 +42,12 @@ export function ShotMap({ shots }: { shots: Shot[] }) {
           {norm.map((s, i) => (
             <circle key={i} cx={px(s.x)} cy={py(s.y)} r={s.type === "goal" ? 7 : 5}
               fill={s.type === "goal" ? "var(--series-2)" : "var(--series-1)"} fillOpacity={s.type === "goal" ? 1 : 0.55}
-              stroke="var(--ice)" strokeWidth={2}
+              stroke={hover === i ? "var(--text-primary)" : "var(--ice)"} strokeWidth={2}
               onMouseEnter={() => setHover(i)} />
           ))}
         </svg>
         {h && (
-          <div className="pointer-events-none absolute rounded-md border border-[var(--grid)] bg-[var(--surface-1)] px-2 py-1 text-xs shadow-md"
+          <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg border border-[var(--grid)] bg-[var(--surface-1)] px-2 py-1 text-xs shadow-md"
             style={{ left: `${(px(h.x) / W) * 100}%`, top: `${(py(h.y) / H) * 100}%`, transform: "translate(-50%, -120%)" }}>
             <div className="font-medium">{h.type === "goal" ? "Goal" : h.type === "missed-shot" ? "Missed" : "Shot on goal"}</div>
             <div className="num">{h.shotDistance != null ? `${h.shotDistance} ft` : ""} {h.shotType ?? ""}</div>
