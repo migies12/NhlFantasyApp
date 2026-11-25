@@ -1,9 +1,10 @@
 import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
-import { getLeagueView, getScoreboard, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
+import { getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
 import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
+import { StandingsTable } from "@/components/league/StandingsTable";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { btnCls, cardCls, primaryBtnCls } from "@/components/ui";
 import { seasonLabel } from "@/lib/db";
@@ -39,6 +40,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
     rules,
   ).slice(0, 10);
   const board = league.status === "active" ? await getScoreboard(db, id, user.id) : null;
+  const standings = board?.week ? await getStandings(db, id, user.id) : null;
   const myMatchup = board?.matchups.find((m) => m.home?.mine || m.away?.mine) ?? null;
   const commissioner = view.members.find((m) => m.role === "commissioner");
 
@@ -56,6 +58,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             {league.status === "drafting" ? "Draft is live: join" : league.status === "setup" ? "Draft room" : "Draft results"}
           </Link>
           <Link href={`/leagues/${id}/scoreboard`} className={btnCls}>Scoreboard</Link>
+          <Link href={`/leagues/${id}/standings`} className={btnCls}>Standings</Link>
           <Link href={`/leagues/${id}/schedule`} className={btnCls}>Schedule</Link>
           <Link href={`/leagues/${id}/players`} className={btnCls}>Players</Link>
           <Link href={`/leagues/${id}/waivers`} className={btnCls}>Waivers</Link>
@@ -73,6 +76,13 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           </span>
           <span className="text-sm underline">Open matchup</span>
         </Link>
+      )}
+
+      {standings && board?.week && (
+        <section>
+          <h2 className="mb-2 font-semibold">Standings</h2>
+          <StandingsTable leagueId={id} data={standings} />
+        </section>
       )}
 
       <div className="grid gap-6 md:grid-cols-2">

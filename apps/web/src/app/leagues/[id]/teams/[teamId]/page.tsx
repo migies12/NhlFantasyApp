@@ -1,4 +1,4 @@
-import { getLineup, isLeagueError, profilesFor, teamRoster } from "@nhl/league";
+import { getLineup, isLeagueError, profilesFor, teamRoster, teamSeasonLog } from "@nhl/league";
 import { LineupEditor } from "@/components/league/LineupEditor";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { TeamBrandingEditor } from "@/components/league/TeamBrandingEditor";
@@ -22,6 +22,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const manager = r.team.managerUserId ? (await profilesFor(requireDb(), [r.team.managerUserId])).get(r.team.managerUserId) ?? null : null;
   const canDrop = r.team.managerUserId === user.id && r.league.status === "active";
   const lineup = await getLineup(requireDb(), teamId, user.id, day);
+  const log = await teamSeasonLog(requireDb(), id, teamId, user.id);
   return (
     <div className="max-w-4xl space-y-4">
       <div>
@@ -43,6 +44,24 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
           {r.canEdit && <TeamBrandingEditor leagueId={id} team={r.team} accent={manager?.accentColor} />}
         </div>
       </div>
+      {log.length > 0 && (
+        <details className={cardCls}>
+          <summary className="cursor-pointer font-semibold">Season results ({log.filter((g) => g.result === "W").length}-{log.filter((g) => g.result === "L").length}-{log.filter((g) => g.result === "T").length})</summary>
+          <table className="mt-3 w-full text-sm">
+            <tbody>
+              {log.map((g) => (
+                <tr key={g.matchupId} className="border-t border-[var(--grid)]">
+                  <td className="py-1.5 text-[var(--text-secondary)]">{g.kind === "playoff" ? "Playoffs, " : ""}Week {g.week}</td>
+                  <td>{g.opponent ? <>vs {g.opponent.name}</> : "Bye"}</td>
+                  <td className="tabular-nums">{g.points == null ? "" : `${g.points.toFixed(1)} – ${g.opponentPoints == null ? "–" : g.opponentPoints.toFixed(1)}`}</td>
+                  <td className="font-semibold">{g.result ?? <span className="font-normal text-[var(--text-secondary)]">—</span>}</td>
+                  <td className="text-right"><Link href={`/leagues/${id}/matchups/${g.matchupId}`} className="underline">Matchup</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       {r.players.length === 0 ? (
         <section className={cardCls}><p className="text-sm text-[var(--text-secondary)]">No players yet. Rosters fill during the draft.</p></section>
       ) : (

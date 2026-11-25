@@ -9,8 +9,9 @@ import { LeagueError } from "./errors";
 import { profilesFor } from "./profileService";
 import { imageUrl } from "./profiles";
 import { isActiveSlot } from "./lineup";
+import { addDaysIso, effectivePlayoffTeams } from "./schedule";
+import { computeStandings, type FinalMatchup, type StandingRow } from "./standings";
 import { lineupFor, nhlToday } from "./lineupService";
-import { addDaysIso } from "./schedule";
 import { scoringForDate } from "./scoring";
 import { scoringHistory, type AnyDb } from "./service";
 import { readSettings, type LeagueSettings, type RosterSlot } from "./settings";
@@ -153,6 +154,12 @@ export async function finalizeDueWeeks(db: AnyDb, leagueId: string, now = new Da
     const scored = await weekScores(db, leagueId, w.week, now);
     const ms = await db.select().from(matchups).where(and(eq(matchups.leagueId, leagueId), eq(matchups.week, w.week)));
     const med = median([...(scored?.totals.values() ?? [])]);
+    // With ties off (and always in the playoffs), the team ranked higher before this week wins a tie.
+    const before = breakTie ? null : await standingsFromDb(db, leagueId);
+    const tieBreak = breakTie ?? ((a: string, b: string) => {
+      const rank = (t: string) => before!.find((r) => r.teamId === t)?.rank ?? 99;
+      return rank(a) <= rank(b) ? a : b;
+    });
     await db.transaction(async (tx) => {
       for (const m of ms) {
         const home = m.homePoints ?? 0;
@@ -162,7 +169,7 @@ export async function finalizeDueWeeks(db: AnyDb, leagueId: string, now = new Da
         if (away === null) winner = null; // bye: no result
         else if (home > away) winner = m.homeTeamId;
         else if (away > home) winner = m.awayTeamId; // null when the median "won"
-        else if (m.awayTeamId && (!h2h.allowTies || m.kind !== "regular") && breakTie) winner = breakTie(m.homeTeamId, m.awayTeamId);
+        else if (m.awayTeamId && (!h2h.allowTies || m.kind !== "regular")) winner = tieBreak(m.homeTeamId, m.awayTeamId);
         else tie = true;
         await tx.update(matchups).set({ winnerTeamId: winner, isTie: tie, awayPoints: m.awayTeamId ? m.awayPoints : away, finalizedAt: now }).where(eq(matchups.id, m.id));
       }
@@ -298,3 +305,67 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
   };
 }
 export type MatchupView = Awaited<ReturnType<typeof getMatchup>>;
+
+/* ----------------------------- standings ----------------------------- */
+
+async function finalRegularMatchups(db: AnyDb, leagueId: string): Promise<FinalMatchup[]> {
+  const rows = await db
+    .select()
+    .from(matchups)
+    .where(and(eq(matchups.leagueId, leagueId), eq(matchups.kind, "regular"), sql`${matchups.finalizedAt} is not null`));
+  return rows.map((m) => ({
+    week: m.week,
+    homeTeamId: m.homeTeamId,
+    awayTeamId: m.awayTeamId,
+    homePoints: m.homePoints ?? 0,
+    awayPoints: m.awayPoints,
+    winnerTeamId: m.winnerTeamId,
+    isTie: m.isTie,
+  }));
+}
+
+export async function standingsFromDb(db: AnyDb, leagueId: string): Promise<StandingRow[]> {
+  const teamIds = (await db.select({ id: fantasyTeams.id }).from(fantasyTeams).where(eq(fantasyTeams.leagueId, leagueId))).map((t) => t.id);
+  return computeStandings(teamIds, await finalRegularMatchups(db, leagueId), leagueId);
+}
+
+/** Standings with team names, logos and managers. Settles any finished weeks first. */
+export async function getStandings(db: AnyDb, leagueId: string, userId: string, now = new Date()) {
+  await requireMember(db, leagueId, userId);
+  await finalizeDueWeeks(db, leagueId, now);
+  const rows = await standingsFromDb(db, leagueId);
+  const teams = await teamsById(db, leagueId);
+  const managers = await profilesFor(db, [...teams.values()].map((t) => t.managerUserId).filter((x): x is string => !!x));
+  const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
+  const h2h = readSettings(l?.settings).h2h;
+  return {
+    playoffTeams: effectivePlayoffTeams(h2h, teams.size),
+    rows: rows.map((r) => {
+      const t = teams.get(r.teamId)!;
+      const mgr = t.managerUserId ? managers.get(t.managerUserId) ?? null : null;
+      return { ...r, name: t.name, abbrev: t.abbrev, logoUrl: imageUrl(t.logoImageId), mine: t.managerUserId === userId, manager: mgr?.name ?? null, accentColor: mgr?.accentColor ?? null };
+    }),
+  };
+}
+export type StandingsView = Awaited<ReturnType<typeof getStandings>>;
+
+/** A team's week-by-week results. */
+export async function teamSeasonLog(db: AnyDb, leagueId: string, teamId: string, userId: string, now = new Date()) {
+  await requireMember(db, leagueId, userId);
+  await finalizeDueWeeks(db, leagueId, now);
+  const teams = await teamsById(db, leagueId);
+  const ms = await db
+    .select()
+    .from(matchups)
+    .where(and(eq(matchups.leagueId, leagueId), sql`(${matchups.homeTeamId} = ${teamId} or ${matchups.awayTeamId} = ${teamId})`))
+    .orderBy(asc(matchups.week));
+  return ms.map((m) => {
+    const home = m.homeTeamId === teamId;
+    const oppId = home ? m.awayTeamId : m.homeTeamId;
+    const opp = oppId ? teams.get(oppId) : null;
+    const mine = home ? m.homePoints : m.awayPoints;
+    const theirs = home ? m.awayPoints : m.homePoints;
+    const result = !m.finalizedAt ? null : theirs === null ? "Bye" : m.isTie ? "T" : m.winnerTeamId === teamId ? "W" : "L";
+    return { matchupId: m.id, week: m.week, kind: m.kind, opponent: opp ? { id: opp.id, name: opp.name } : null, points: mine, opponentPoints: theirs, result };
+  });
+}
