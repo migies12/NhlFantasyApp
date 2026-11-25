@@ -37,7 +37,7 @@ teams and claims. It is done and tested but not yet merged into `main` or the li
 | No trades | Draft picks already track current and original owners, so picks can be traded too |
 | No public hosting | The live site runs on Mig's Mac through ngrok; it goes down when the Mac sleeps |
 | Not on GitHub | No off-machine backup; CI and the nightly ingest workflow can't run (the `gh` login expired) |
-| Refresh is manual | Auto-refresh exists but is off by choice; waivers settle only when someone loads the league |
+| Refresh is manual | Auto-refresh exists but is off by choice, and the Mac isn't always on. Planned later with an always-on server (item 14); waivers settle only when someone loads the league |
 | No notifications | Nobody hears about a waiver result, a trade offer or their draft turn |
 
 ## Plan
@@ -65,13 +65,20 @@ Order follows what unblocks a league actually playing a season, then what makes 
 12. Notifications (email, then push) and a league chat or message board.
 13. Commissioner tools: undo a move, edit rosters, force a lineup, lock settings.
 
+### Later: automatic data refreshes
+14. Refresh data automatically on an always-on server, much more often during games (for example every
+    1 to 2 minutes while games are live, hourly otherwise, plus the nightly full sync). This needs a server
+    that is always on, since Mig's Mac isn't. Hosting (item 7) or a small always-on machine comes first;
+    until then refresh stays manual (`pnpm ingest today`). It also makes live matchup scores possible.
+
 ### Beyond the big apps
-14. Our own expected-goals model (shot distance, angle, type, rebounds, rush) and xG-based scoring and rankings.
-15. Custom stat formulas and player comparison; projections and start/sit advice driven by deployment, units and goalie starts.
-16. Phone app with Expo, using the same packages and JSON API.
+15. Our own expected-goals model (shot distance, angle, type, rebounds, rush) and xG-based scoring and rankings.
+16. Custom stat formulas and player comparison; projections and start/sit advice driven by deployment, units and goalie starts.
+17. Phone app with Expo, using the same packages and JSON API.
 
 ## Waiting on someone else
 
-- **MoneyPuck**: permission needed before using their data. Until then, build our own xG (item 14).
+- **MoneyPuck**: permission needed before using their data. Until then, build our own xG (item 15).
 - **GitHub**: Mig needs to log in again with `gh auth login`.
 - **Hosting**: Mig's go-ahead and accounts for Vercel and Neon.
+- **Automatic refreshes**: an always-on server, which Mig will set up later.
