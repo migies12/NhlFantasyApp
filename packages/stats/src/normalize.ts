@@ -60,11 +60,17 @@ function secondaryPlayers(p: Play): number[] {
 export function normalizePlayByPlay(pbp: PlayByPlayResponse): GameEvent[] {
   const homeTeamId = pbp.homeTeam.id;
   const awayTeamId = pbp.awayTeam.id;
+  const teamOf = new Map((pbp.rosterSpots ?? []).map((r) => [r.playerId, r.teamId]));
   return pbp.plays.map((p) => {
     const type = TYPE_MAP[p.typeDescKey] ?? "other";
     let teamId = p.details?.eventOwnerTeamId ?? null;
-    // On blocked shots the NHL credits the blocking team; we credit the shooting team (Corsi convention).
-    if (type === "blocked-shot" && teamId != null) teamId = teamId === homeTeamId ? awayTeamId : homeTeamId;
+    // We credit blocked shots to the shooting team (Corsi convention). The live API (2026-27) already
+    // sets eventOwnerTeamId to the shooter's team, but older data credited the blocker, so prefer the
+    // shooter's roster team when we know it.
+    if (type === "blocked-shot") {
+      const shooter = p.details?.shootingPlayerId;
+      teamId = (shooter != null ? teamOf.get(shooter) : undefined) ?? teamId;
+    }
     const isShot = type === "goal" || type === "shot-on-goal" || type === "missed-shot" || type === "blocked-shot";
     const geo = isShot && teamId != null ? shotGeometry(p, teamId === homeTeamId) : null;
     return {

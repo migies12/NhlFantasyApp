@@ -25,8 +25,8 @@ const pbp: PlayByPlayResponse = {
   plays: [
     // home shot on goal at 1:00, home attacks right (defends left)
     { eventId: 1, sortOrder: 1, periodDescriptor: { number: 1, periodType: "REG" }, timeInPeriod: "01:00", situationCode: "1551", typeCode: 506, typeDescKey: "shot-on-goal", homeTeamDefendingSide: "left", details: { eventOwnerTeamId: HOME, shootingPlayerId: 101, goalieInNetId: AG, xCoord: 69, yCoord: 0, shotType: "wrist" } },
-    // away attempt blocked by home: NHL lists the blocking team as owner
-    { eventId: 2, sortOrder: 2, periodDescriptor: { number: 1, periodType: "REG" }, timeInPeriod: "02:00", situationCode: "1551", typeCode: 508, typeDescKey: "blocked-shot", homeTeamDefendingSide: "left", details: { eventOwnerTeamId: HOME, shootingPlayerId: 201, blockingPlayerId: 102, xCoord: -60, yCoord: 10 } },
+    // away attempt blocked by home: the live API lists the shooting team as owner
+    { eventId: 2, sortOrder: 2, periodDescriptor: { number: 1, periodType: "REG" }, timeInPeriod: "02:00", situationCode: "1551", typeCode: 508, typeDescKey: "blocked-shot", homeTeamDefendingSide: "left", details: { eventOwnerTeamId: AWAY, shootingPlayerId: 201, blockingPlayerId: 102, xCoord: -60, yCoord: 10 } },
     // home goal at 3:00 on a power play (away has 4 skaters)
     { eventId: 3, sortOrder: 3, periodDescriptor: { number: 1, periodType: "REG" }, timeInPeriod: "03:00", situationCode: "1451", typeCode: 505, typeDescKey: "goal", homeTeamDefendingSide: "left", details: { eventOwnerTeamId: HOME, scoringPlayerId: 101, assist1PlayerId: 102, goalieInNetId: AG, xCoord: 80, yCoord: 9 } },
   ],
@@ -56,6 +56,14 @@ describe("normalizePlayByPlay", () => {
   it("credits blocked shots to the shooting team", () => {
     expect(ev[1]!.teamId).toBe(AWAY);
     expect(ev[1]!.playerId).toBe(201);
+  });
+  it("uses the shooter's roster team when the owner is the blocking team (older data)", () => {
+    const legacy: PlayByPlayResponse = {
+      ...pbp,
+      rosterSpots: [{ teamId: AWAY, playerId: 201, firstName: { default: "A" }, lastName: { default: "B" }, positionCode: "C" }],
+      plays: [{ ...pbp.plays[1]!, details: { ...pbp.plays[1]!.details, eventOwnerTeamId: HOME } }],
+    };
+    expect(normalizePlayByPlay(legacy)[0]!.teamId).toBe(AWAY);
   });
   it("computes shot distance to the attacked net", () => {
     expect(ev[0]!.shotDistance).toBe(20);
