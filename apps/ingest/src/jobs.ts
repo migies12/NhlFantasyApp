@@ -7,9 +7,9 @@ import {
   type PlayByPlayResponse,
   type ScheduleGame,
 } from "@nhl/api";
-import { events, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teams } from "@nhl/db";
-import { normalizePlayByPlay, onIceShotCounts, toiByStrength, type Shift } from "@nhl/stats";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { events, gameStarters, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
+import { assignUnits, normalizePlayByPlay, onIceShotCounts, specialTeamsUsage, toiByStrength, type Shift } from "@nhl/stats";
+import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -331,6 +331,91 @@ export async function processPendingGames(db: AnyDb, api: NhlClient, season?: nu
     }
   }
   return { ok, failed };
+}
+
+/** How many recent games define a team's current special-teams units. */
+export const UNIT_GAMES = 5;
+
+/**
+ * Recompute every team's PP1/PP2/PK1/PK2 from shifts in its last UNIT_GAMES processed
+ * regular-season games, and replace the team's rows in team_units.
+ */
+export async function syncSpecialTeams(db: AnyDb, season: number) {
+  const allTeams = await db.select({ id: teams.id }).from(teams);
+  let assigned = 0;
+  for (const { id: teamId } of allTeams) {
+    const recent = await db
+      .select({ id: games.id, homeTeamId: games.homeTeamId, awayTeamId: games.awayTeamId })
+      .from(games)
+      .where(
+        and(
+          eq(games.season, season),
+          eq(games.gameType, 2),
+          isNotNull(games.processedAt),
+          or(eq(games.homeTeamId, teamId), eq(games.awayTeamId, teamId)),
+        ),
+      )
+      .orderBy(desc(games.gameDate))
+      .limit(UNIT_GAMES);
+    if (recent.length === 0) continue;
+    const ids = recent.map((g) => g.id);
+    const sh = await db.select().from(shifts).where(inArray(shifts.gameId, ids));
+    if (sh.length === 0) continue;
+    const lines = await db
+      .select({ playerId: playerGameStats.playerId, position: playerGameStats.position })
+      .from(playerGameStats)
+      .where(inArray(playerGameStats.gameId, ids));
+    const goalieIds = new Set(lines.filter((l) => l.position === "G").map((l) => l.playerId));
+    const positions = new Map(lines.map((l) => [l.playerId, l.position]));
+    const withShifts = recent
+      .map((g) => ({ ...g, shifts: sh.filter((s) => s.gameId === g.id) }))
+      .filter((g) => g.shifts.length > 0);
+    const units = assignUnits(specialTeamsUsage(withShifts, teamId, goalieIds), positions);
+
+    await db.transaction(async (tx) => {
+      await tx.delete(teamUnits).where(eq(teamUnits.teamId, teamId));
+      if (units.length)
+        await tx.insert(teamUnits).values(
+          units.map((u) => ({ teamId, playerId: u.playerId, kind: u.kind, unit: u.unit, secondsPerGame: u.secondsPerGame, games: withShifts.length })),
+        );
+    });
+    assigned += units.length;
+  }
+  return assigned;
+}
+
+/**
+ * Starting goalies for games that have begun but aren't final yet. The NHL boxscore
+ * lists goalies (with a `starter` flag) only once a game is under way.
+ */
+export async function syncConfirmedStarters(db: AnyDb, api: NhlClient, today: string) {
+  const live = await db
+    .select({ id: games.id })
+    .from(games)
+    .where(
+      and(
+        inArray(games.gameDate, [addDays(today, -1), today]),
+        notInArray(games.state, [...FINAL_STATES, "FUT"]),
+        isNull(games.processedAt),
+      ),
+    );
+  let found = 0;
+  for (const { id } of live) {
+    const box = await api.boxscore(id);
+    const sides = box.playerByGameStats;
+    if (!sides) continue;
+    for (const [teamId, goalies] of [
+      [box.homeTeam.id, sides.homeTeam.goalies],
+      [box.awayTeam.id, sides.awayTeam.goalies],
+    ] as const) {
+      const starter = goalies.find((g) => g.starter);
+      if (!starter) continue;
+      await db.insert(players).values({ id: starter.playerId, firstName: "", lastName: starter.name.default, position: "G", currentTeamId: teamId }).onConflictDoNothing();
+      await db.insert(gameStarters).values({ gameId: id, teamId, playerId: starter.playerId }).onConflictDoNothing();
+      found++;
+    }
+  }
+  return found;
 }
 
 export async function recordRun<T>(db: AnyDb, job: string, fn: () => Promise<T>): Promise<T> {

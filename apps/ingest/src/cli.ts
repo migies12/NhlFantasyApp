@@ -1,12 +1,15 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { addDays, processGame, processPendingGames, recordRun, syncRosters, syncSchedule, syncStandings } from "./jobs";
+import { addDays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
   pnpm ingest season <20252026>     Backfill a whole season (schedule + every finished game)
   pnpm ingest game <gameId>         (Re)process one game
-  pnpm ingest rosters               Refresh rosters and player bios`;
+  pnpm ingest rosters               Refresh rosters and player bios
+  pnpm ingest today                 Quick refresh for game days: today's scores, finished games,
+                                    confirmed starting goalies, special-teams units (run often)
+  pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games`;
 
 async function main() {
   const [cmd, arg] = process.argv.slice(2);
@@ -21,8 +24,22 @@ async function main() {
         await syncStandings(db, api);
         await syncRosters(db, api);
         const res = await processPendingGames(db, api);
-        return { scheduled, ...res };
+        const starters = await syncConfirmedStarters(db, api, today);
+        const units = await syncSpecialTeams(db, seasonForDate(new Date()));
+        return { scheduled, ...res, starters, units };
       });
+      break;
+    case "today":
+      await recordRun(db, "today", async () => {
+        const scheduled = await syncSchedule(db, api, addDays(today, -1), today);
+        const res = await processPendingGames(db, api);
+        const starters = await syncConfirmedStarters(db, api, today);
+        const units = await syncSpecialTeams(db, seasonForDate(new Date()));
+        return { scheduled, ...res, starters, units };
+      });
+      break;
+    case "units":
+      console.log({ assigned: await syncSpecialTeams(db, Number(arg ?? seasonForDate(new Date()))) });
       break;
     case "season": {
       const season = Number(arg ?? seasonForDate(new Date()));
@@ -33,7 +50,8 @@ async function main() {
         await syncStandings(db, api);
         await syncRosters(db, api);
         const res = await processPendingGames(db, api, season);
-        return { scheduled, ...res };
+        const units = await syncSpecialTeams(db, season);
+        return { scheduled, ...res, units };
       });
       break;
     }

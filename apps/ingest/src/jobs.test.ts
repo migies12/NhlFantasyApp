@@ -6,7 +6,7 @@ import { games, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthS
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { processGame, processPendingGames, syncSchedule } from "./jobs";
+import { processGame, processPendingGames, syncConfirmedStarters, syncSchedule, syncSpecialTeams } from "./jobs";
 
 const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
@@ -137,5 +137,11 @@ describe("ingest pipeline (in-memory Postgres)", () => {
     expect((await playerGameLog(db, 101, 20262027)).map((g) => g.gameId)).toEqual([GAME]);
     const fiveOnFive = (await playerStrengthSplits(db, 101, 20262027)).find((r) => r.strength === "5v5");
     expect(fiveOnFive?.toiSeconds).toBe(300);
+  });
+
+  it("computes special-teams units and confirmed starters without errors", async () => {
+    // the fixture game is all 5v5, so there are no units to assign yet
+    expect(await syncSpecialTeams(db, 20262027)).toBe(0);
+    expect(await syncConfirmedStarters(db, api, "2026-11-20")).toBe(0);
   });
 });

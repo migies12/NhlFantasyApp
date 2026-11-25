@@ -335,3 +335,33 @@ export const leagueActivity = pgTable(
   },
   (t) => [index("league_activity_league_idx").on(t.leagueId, t.createdAt)],
 );
+
+/**
+ * Derived: each team's current special-teams units, from shifts in its last few games.
+ * Replaced wholesale per team on every ingest run.
+ */
+export const teamUnits = pgTable(
+  "team_units",
+  {
+    teamId: integer("team_id").notNull().references(() => teams.id),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    kind: text("kind").notNull(), // PP | PK
+    unit: smallint("unit").notNull(), // 1 | 2
+    secondsPerGame: real("seconds_per_game").notNull(),
+    games: smallint("games").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.playerId, t.kind] }), index("team_units_player_idx").on(t.playerId)],
+);
+
+/** Starting goalies the NHL has confirmed for games not yet processed (live boxscore `starter` flag). */
+export const gameStarters = pgTable(
+  "game_starters",
+  {
+    gameId: bigint("game_id", { mode: "number" }).notNull().references(() => games.id, { onDelete: "cascade" }),
+    teamId: integer("team_id").notNull().references(() => teams.id),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.teamId] })],
+);

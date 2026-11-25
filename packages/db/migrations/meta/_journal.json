@@ -15,6 +15,13 @@
       "when": 1795618687675,
       "tag": "0001_left_green_goblin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795618811142,
+      "tag": "0002_odd_khan",
+      "breakpoints": true
     }
   ]
 }
