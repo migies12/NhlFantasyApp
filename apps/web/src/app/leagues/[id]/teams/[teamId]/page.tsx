@@ -1,6 +1,7 @@
 import { isLeagueError, ROSTER_SLOTS, teamRoster, type RosterSlot } from "@nhl/league";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DropButton } from "@/components/league/LeagueMoveButtons";
 import { cardCls } from "@/components/ui";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
@@ -17,6 +18,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
     throw e;
   });
   if (r.team.leagueId !== id) notFound();
+  const canDrop = r.team.managerUserId === user.id && r.league.status === "active";
   const slots = (Object.keys(ROSTER_SLOTS) as RosterSlot[]).filter((s) => s !== "IR");
   const rows = slots.flatMap((slot) => {
     const inSlot = r.players.filter((p) => p.slot === slot);
@@ -34,7 +36,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         ) : (
           <table className="w-full text-sm">
             <thead className="text-left text-[var(--text-secondary)]">
-              <tr><th className="py-1 font-normal">Slot</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="font-normal">Acquired</th></tr>
+              <tr><th className="py-1 font-normal">Slot</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="font-normal">Acquired</th><th /></tr>
             </thead>
             <tbody>
               {rows.map(({ slot, player }, i) => (
@@ -46,9 +48,10 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                       <td>{player.position}</td>
                       <td>{player.team ?? "–"}</td>
                       <td className="text-[var(--text-secondary)]">{VIA[player.acquiredVia] ?? player.acquiredVia}</td>
+                      <td className="text-right">{canDrop && <DropButton leagueId={id} playerId={player.playerId} name={player.name} waiverDays={r.league.waiverDays} />}</td>
                     </>
                   ) : (
-                    <td colSpan={4} className="text-[var(--text-secondary)]">Empty</td>
+                    <td colSpan={5} className="text-[var(--text-secondary)]">Empty{canDrop ? <> · <Link href={`/leagues/${id}/players`} className="underline">find a player</Link></> : null}</td>
                   )}
                 </tr>
               ))}

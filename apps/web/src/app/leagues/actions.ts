@@ -58,7 +58,7 @@ export async function updateSettingsAction(leagueId: string, _: unknown, f: Form
   const res = await run(() =>
     updateLeagueSettings(requireDb(), leagueId, user.id, {
       name: String(f.get("name") ?? ""),
-      settings: { maxTeams: Number(f.get("maxTeams")), roster: roster as Record<RosterSlot, number> },
+      settings: { maxTeams: Number(f.get("maxTeams")), roster: roster as Record<RosterSlot, number>, waivers: { periodDays: Number(f.get("waiverDays")) } },
     }),
   );
   revalidatePath(`/leagues/${leagueId}`, "layout");

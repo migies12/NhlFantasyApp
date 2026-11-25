@@ -49,7 +49,9 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           <Link href={`/leagues/${id}/draft`} className={league.status === "drafting" ? primaryBtnCls : btnCls}>
             {league.status === "drafting" ? "Draft is live: join" : league.status === "setup" ? "Draft room" : "Draft results"}
           </Link>
-          {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>League settings &amp; scoring</Link>}
+          <Link href={`/leagues/${id}/players`} className={btnCls}>Players</Link>
+          <Link href={`/leagues/${id}/waivers`} className={btnCls}>Waivers</Link>
+          {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>Settings</Link>}
         </div>
       </header>
 

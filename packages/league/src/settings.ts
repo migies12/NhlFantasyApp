@@ -22,6 +22,14 @@ export interface LeagueSettings {
   maxTeams: number;
   scoringType: "points";
   roster: RosterSlots;
+  waivers: WaiverSettings;
+}
+
+export interface WaiverSettings {
+  /** "rolling": a successful claim sends the team to the back of the line. FAAB and standings-based later. */
+  type: "rolling";
+  /** Days a dropped player stays on waivers before becoming a free agent. 0 = straight to free agency. */
+  periodDays: number;
 }
 
 export const LIMITS = { minTeams: 2, maxTeams: 20, maxSlot: 10, nameLength: 60 } as const;
@@ -31,6 +39,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   maxTeams: 10,
   scoringType: "points",
   roster: { C: 2, LW: 2, RW: 2, D: 4, UTIL: 1, G: 2, BN: 4, IR: 1 },
+  waivers: { type: "rolling", periodDays: 2 },
 };
 
 const int = (v: unknown, min: number, max: number, field: string): number => {
@@ -43,7 +52,7 @@ const int = (v: unknown, min: number, max: number, field: string): number => {
 
 /** Validates and normalizes untrusted input (a form, an API body) into full settings. */
 export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SETTINGS): LeagueSettings {
-  const raw = (input ?? {}) as Partial<LeagueSettings>;
+  const raw = (input ?? {}) as Omit<Partial<LeagueSettings>, "waivers"> & { waivers?: Partial<WaiverSettings> };
   const roster = { ...base.roster };
   for (const slot of Object.keys(ROSTER_SLOTS) as RosterSlot[]) {
     const v = raw.roster?.[slot];
@@ -57,11 +66,16 @@ export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SET
     scoringType: "points",
     maxTeams: raw.maxTeams === undefined ? base.maxTeams : int(raw.maxTeams, LIMITS.minTeams, LIMITS.maxTeams, "Number of teams"),
     roster,
+    waivers: {
+      type: "rolling",
+      periodDays: raw.waivers?.periodDays === undefined ? base.waivers.periodDays : int(raw.waivers.periodDays, 0, 7, "Waiver period (days)"),
+    },
   };
 }
 
 /** Reads settings saved by any earlier version of the app. */
 export function readSettings(stored: unknown): LeagueSettings {
+  // Older rows lack newer sections; parseSettings fills them from the defaults.
   return parseSettings(stored, DEFAULT_SETTINGS);
 }
 

@@ -261,6 +261,11 @@ async function applyPick(
   if (left === 0) {
     await tx.update(drafts).set({ status: "complete", completedAt: now, currentDeadline: null, updatedAt: now }).where(eq(drafts.id, draft.id));
     await tx.update(leagues).set({ status: "active", updatedAt: now }).where(eq(leagues.id, leagueId));
+    // Initial waiver order: reverse of the first-round order (last pick gets first claim).
+    const reversed = [...(draft.draftOrder as string[])].reverse();
+    for (const [i, teamId] of reversed.entries()) {
+      await tx.update(fantasyTeams).set({ waiverPriority: i + 1 }).where(eq(fantasyTeams.id, teamId));
+    }
     await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "draft.completed", payload: null });
   } else {
     await tx.update(drafts).set({ currentDeadline: deadlineFrom(now, draft.pickSeconds), updatedAt: now }).where(eq(drafts.id, draft.id));
@@ -401,7 +406,7 @@ export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
   const { placed } = placePlayers(league.settings.roster, rows.map((r) => asPosition(r.position)));
   return {
     team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId },
-    league: { id: league.id, name: league.name, roster: league.settings.roster },
+    league: { id: league.id, name: league.name, status: league.status, roster: league.settings.roster, waiverDays: league.settings.waivers.periodDays },
     players: rows.map((r, i) => ({ ...r, slot: placed[i] ?? null })),
   };
 }

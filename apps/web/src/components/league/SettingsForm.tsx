@@ -20,6 +20,12 @@ export function SettingsForm({ leagueId, name, settings, teamCount }: { leagueId
           </select>
         </label>
       </div>
+      <label className="block text-sm sm:w-1/2">
+        Waiver period after a drop
+        <select name="waiverDays" defaultValue={settings.waivers.periodDays} className={inputCls}>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d === 0 ? "None (straight to free agency)" : `${d} day${d === 1 ? "" : "s"}`}</option>)}
+        </select>
+      </label>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Roster spots per team</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

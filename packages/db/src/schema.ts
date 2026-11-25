@@ -288,6 +288,8 @@ export const fantasyTeams = pgTable(
     leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     managerUserId: text("manager_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** 1 = first in line for waiver claims. Set when the draft completes. */
+    waiverPriority: integer("waiver_priority"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("fantasy_teams_league_idx").on(t.leagueId)],
@@ -433,5 +435,50 @@ export const rosterEntries = pgTable(
   (t) => [
     index("roster_entries_team_idx").on(t.teamId),
     uniqueIndex("roster_entries_active_player_uq").on(t.leagueId, t.playerId).where(sql`${t.releasedAt} is null`),
+  ],
+);
+
+/* ------------------------------------------------------------------ *
+ * Waivers. Free agents are simply players with no active roster entry *
+ * and no open waiver row.                                             *
+ * ------------------------------------------------------------------ */
+
+/** A dropped player waiting to clear. Claims are settled when clearsAt passes. */
+export const playerWaivers = pgTable(
+  "player_waivers",
+  {
+    id: serial("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    droppedByTeamId: text("dropped_by_team_id").references(() => fantasyTeams.id, { onDelete: "set null" }),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+    clearsAt: timestamp("clears_at", { withTimezone: true }).notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("player_waivers_due_idx").on(t.leagueId, t.clearsAt),
+    uniqueIndex("player_waivers_open_uq").on(t.leagueId, t.playerId).where(sql`${t.processedAt} is null`),
+  ],
+);
+
+export const waiverClaims = pgTable(
+  "waiver_claims",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    dropPlayerId: integer("drop_player_id").references(() => players.id),
+    /** pending | won | lost | failed | cancelled */
+    status: text("status").notNull().default("pending"),
+    /** Why a claim failed, shown to the manager. */
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("waiver_claims_team_idx").on(t.teamId, t.status),
+    uniqueIndex("waiver_claims_pending_uq").on(t.teamId, t.playerId).where(sql`${t.status} = 'pending'`),
   ],
 );

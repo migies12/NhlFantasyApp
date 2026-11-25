@@ -139,7 +139,7 @@ export async function updateLeagueSettings(
   db: AnyDb,
   leagueId: string,
   userId: string,
-  input: { name?: string; settings?: Partial<LeagueSettings> },
+  input: { name?: string; settings?: unknown },
 ) {
   await authorize(db, leagueId, userId, "league.edit_settings");
   const league = await loadLeague(db, leagueId);
