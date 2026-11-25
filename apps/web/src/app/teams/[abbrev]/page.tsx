@@ -1,5 +1,6 @@
 import { eq, teamGoalies, teams, teamUnitsWithNames } from "@nhl/db";
 import { notFound } from "next/navigation";
+import { TeamLogo } from "@/components/Badges";
 import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
 import { GoaliePanel } from "@/components/GoaliePanel";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -30,7 +31,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         style={{ backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${teamColor(team.abbrev)} 16%, transparent), transparent 55%)` }}
       >
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ background: teamColor(team.abbrev) }} />
-        {team.logoUrl && <img src={team.logoUrl} alt="" className="h-20 w-20 drop-shadow-sm" />}
+        <TeamLogo src={team.logoUrl} size={80} className="h-20 w-20 drop-shadow-sm" />
         <div className="mr-auto">
           <p className="font-display text-lg font-semibold text-[var(--text-secondary)]">{team.division ? `${team.division} Division` : team.conference} {seasonLabel(season)}</p>
           <h1 className="page-title">{team.name}</h1>

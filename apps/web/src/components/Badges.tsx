@@ -44,6 +44,14 @@ export function PositionBadge({ pos }: { pos: string }) {
   return <span className="inline-block w-6 rounded-[5px] bg-[var(--surface-2)] text-center font-display text-[12px] font-semibold leading-5 text-[var(--text-secondary)]">{pos}</span>;
 }
 
-export function TeamLogo({ src, size = 20 }: { src?: string | null; size?: number }) {
-  return src ? <img src={src} alt="" width={size} height={size} className="inline-block shrink-0" loading="lazy" /> : null;
+/** NHL logos come in _light and _dark variants; show the dark one in dark mode. */
+export function TeamLogo({ src, size = 20, className = "" }: { src?: string | null; size?: number; className?: string }) {
+  if (!src) return null;
+  const dark = src.includes("_light.") ? src.replace("_light.", "_dark.") : null;
+  return (
+    <picture className="inline-flex shrink-0">
+      {dark && <source srcSet={dark} media="(prefers-color-scheme: dark)" />}
+      <img src={src} alt="" width={size} height={size} className={`inline-block shrink-0 ${className}`} loading="lazy" />
+    </picture>
+  );
 }
