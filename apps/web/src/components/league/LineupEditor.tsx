@@ -77,6 +77,20 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
     }
   };
 
+  const autoWeek = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await callApi<{ days: string[] }>(`${api}/auto`, { method: "POST", body: { day: view.day } });
+      setMsg(`Best lineup set for ${r.days.length} day${r.days.length === 1 ? "" : "s"}, through ${dayLabel(r.days.at(-1)!, view.today)}. Players with games start, best first; locked players weren't moved.`);
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -86,6 +100,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
         {view.day !== view.today && <Link href={basePath} className="link text-sm font-semibold">Today</Link>}
         {view.editable && (
           <span className="ml-auto flex gap-2">
+            <button disabled={busy} onClick={autoWeek} className={btnCls} title="Set the best lineup for every remaining day of this scoring week">Auto-set week</button>
             <button disabled={busy} onClick={startActive} className={btnCls}>Start active players</button>
             <button disabled={busy || !dirty} onClick={save} className={primaryBtnCls}>{busy ? "Saving…" : "Save lineup"}</button>
           </span>
