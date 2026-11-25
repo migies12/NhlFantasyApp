@@ -32,3 +32,10 @@ export async function body(req: Request): Promise<Record<string, unknown>> {
     return {};
   }
 }
+
+/** Reads an uploaded image sent as the raw request body (Content-Type = the image type). */
+export async function imageBody(req: Request) {
+  const contentType = (req.headers.get("content-type") ?? "").split(";")[0]!.trim();
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  return { contentType, bytes };
+}

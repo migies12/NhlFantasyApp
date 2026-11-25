@@ -3,6 +3,7 @@ import type { DraftState, PoolPlayer } from "@nhl/league";
 import { asPosition, PICK_CLOCKS, placePlayers, ROSTER_SLOTS, slotFor, type RosterSlot } from "@nhl/league/rules";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TeamLogo } from "../Avatar";
 import { btnCls, cardCls, FormError, inputCls, primaryBtnCls } from "../ui";
 
 const POLL_MS = 3000;
@@ -246,7 +247,7 @@ function DraftBoard({ state }: { state: DraftState }) {
           <thead>
             <tr>
               <th className="w-10" />
-              {d.order.map((t) => <th key={t.id} className="truncate px-1 py-1 text-left font-medium">{t.name}</th>)}
+              {d.order.map((t) => <th key={t.id} className="px-1 py-1 text-left font-medium"><span className="flex items-center gap-1.5"><TeamLogo name={t.name} src={t.logoUrl} size={20} /><span className="truncate">{t.name}</span></span></th>)}
             </tr>
           </thead>
           <tbody>

@@ -1,4 +1,6 @@
-import { isLeagueError, ROSTER_SLOTS, teamRoster, type RosterSlot } from "@nhl/league";
+import { isLeagueError, profilesFor, ROSTER_SLOTS, teamRoster, type RosterSlot } from "@nhl/league";
+import { Avatar, TeamLogo } from "@/components/Avatar";
+import { TeamBrandingEditor } from "@/components/league/TeamBrandingEditor";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DropButton } from "@/components/league/LeagueMoveButtons";
@@ -18,6 +20,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
     throw e;
   });
   if (r.team.leagueId !== id) notFound();
+  const manager = r.team.managerUserId ? (await profilesFor(requireDb(), [r.team.managerUserId])).get(r.team.managerUserId) ?? null : null;
   const canDrop = r.team.managerUserId === user.id && r.league.status === "active";
   const slots = (Object.keys(ROSTER_SLOTS) as RosterSlot[]).filter((s) => s !== "IR");
   const rows = slots.flatMap((slot) => {
@@ -28,7 +31,22 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
     <div className="max-w-3xl space-y-4">
       <div>
         <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {r.league.name}</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">{r.team.name}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-4">
+          <TeamLogo name={r.team.name} abbrev={r.team.abbrev} src={r.team.logoUrl} accent={manager?.accentColor} size={64} />
+          <div className="flex-1">
+            <h1 className="text-2xl font-semibold tracking-tight">{r.team.name}{r.team.abbrev ? <span className="ml-2 text-base font-normal text-[var(--text-secondary)]">{r.team.abbrev}</span> : null}</h1>
+            {r.team.motto && <p className="text-sm italic">&ldquo;{r.team.motto}&rdquo;</p>}
+            {manager && (
+              <p className="mt-1 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                <Avatar name={manager.name} src={manager.imageUrl} accent={manager.accentColor} size={22} />
+                {manager.name}
+                {manager.favoriteTeam ? ` · ${manager.favoriteTeam.name} fan` : ""}
+                {manager.tagline ? <span className="italic"> · &ldquo;{manager.tagline}&rdquo;</span> : null}
+              </p>
+            )}
+          </div>
+          {r.canEdit && <TeamBrandingEditor leagueId={id} team={r.team} accent={manager?.accentColor} />}
+        </div>
       </div>
       <section className={cardCls}>
         {r.players.length === 0 ? (

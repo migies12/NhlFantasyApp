@@ -14,7 +14,7 @@ export default async function LeaguesPage() {
   return (
     <div className="max-w-3xl space-y-8">
       <section>
-        <h1 className="mb-3 text-2xl font-semibold tracking-tight">Your leagues</h1>
+        <div className="mb-3 flex items-baseline justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Your leagues</h1><Link href="/profile" className="text-sm underline">Edit your profile</Link></div>
         {leagues.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">You&apos;re not in a league yet. Create one below, or open an invite link a friend sent you.</p>
         ) : (

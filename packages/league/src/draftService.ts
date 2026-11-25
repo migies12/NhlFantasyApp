@@ -12,6 +12,7 @@ import {
   type DraftStatus, type NhlPosition,
 } from "./draft";
 import { LeagueError } from "./errors";
+import { imageUrl } from "./profiles";
 import { can, type LeagueRole } from "./permissions";
 import { isoDay, scoringForDate } from "./scoring";
 import { scoringHistory, type AnyDb } from "./service";
@@ -38,7 +39,7 @@ async function leagueRow(db: AnyDb | Tx, leagueId: string) {
 
 async function leagueTeams(db: AnyDb | Tx, leagueId: string) {
   return db
-    .select({ id: fantasyTeams.id, name: fantasyTeams.name, managerUserId: fantasyTeams.managerUserId })
+    .select({ id: fantasyTeams.id, name: fantasyTeams.name, managerUserId: fantasyTeams.managerUserId, abbrev: fantasyTeams.abbrev, logoImageId: fantasyTeams.logoImageId })
     .from(fantasyTeams)
     .where(eq(fantasyTeams.leagueId, leagueId))
     .orderBy(asc(fantasyTeams.createdAt));
@@ -129,7 +130,7 @@ export async function getDraftState(db: AnyDb, leagueId: string, userId: string,
   const myTeam = teams.find((t) => t.managerUserId === userId) ?? null;
   const base = {
     league: { id: league.id, name: league.name, status: league.status, roster: league.settings.roster },
-    teams: teams.map((t) => ({ id: t.id, name: t.name, mine: t.id === myTeam?.id })),
+    teams: teams.map((t) => ({ id: t.id, name: t.name, abbrev: t.abbrev, logoUrl: imageUrl(t.logoImageId), mine: t.id === myTeam?.id })),
     myTeamId: myTeam?.id ?? null,
     isCommissioner: can(role, "draft.manage"),
     serverNow: now.toISOString(),
@@ -168,7 +169,7 @@ export async function getDraftState(db: AnyDb, leagueId: string, userId: string,
       status: draft.status as DraftStatus,
       rounds: draft.rounds,
       pickSeconds: draft.pickSeconds,
-      order: (draft.draftOrder as string[]).map((id) => ({ id, name: teamName.get(id) ?? "?" })),
+      order: (draft.draftOrder as string[]).map((id) => ({ id, name: teamName.get(id) ?? "?", logoUrl: imageUrl(teams.find((t) => t.id === id)?.logoImageId) })),
       deadline: draft.currentDeadline?.toISOString() ?? null,
       pausedRemainingMs: draft.pausedRemainingMs,
     },
@@ -387,7 +388,7 @@ export async function undoLastPick(db: AnyDb, leagueId: string, userId: string, 
 export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
   const [team] = await db.select().from(fantasyTeams).where(eq(fantasyTeams.id, teamId));
   if (!team) throw new LeagueError("not_found", "Team not found.");
-  await memberRole(db, team.leagueId, userId);
+  const role = await memberRole(db, team.leagueId, userId);
   const league = await leagueRow(db, team.leagueId);
   const rows = await db
     .select({
@@ -405,7 +406,8 @@ export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
     .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id));
   const { placed } = placePlayers(league.settings.roster, rows.map((r) => asPosition(r.position)));
   return {
-    team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId },
+    team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId, abbrev: team.abbrev, motto: team.motto, logoUrl: imageUrl(team.logoImageId) },
+    canEdit: team.managerUserId === userId ? can(role, "team.rename_own") : can(role, "team.rename_any"),
     league: { id: league.id, name: league.name, status: league.status, roster: league.settings.roster, waiverDays: league.settings.waivers.periodDays },
     players: rows.map((r, i) => ({ ...r, slot: placed[i] ?? null })),
   };

@@ -4,7 +4,7 @@ import { rankByFantasyPoints, SCORABLE_STATS, type ScorableStat } from "@nhl/sta
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
-import { RenameTeam } from "@/components/league/RenameTeam";
+import { Avatar, TeamLogo } from "@/components/Avatar";
 import { btnCls, cardCls, primaryBtnCls } from "@/components/ui";
 import { seasonLabel } from "@/lib/db";
 import { skaterLine } from "@/lib/fantasy";
@@ -60,12 +60,19 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           <h2 className="mb-3 font-semibold">Teams</h2>
           <ol className="space-y-2 text-sm">
             {teams.map((t, i) => (
-              <li key={t.id} className="flex items-baseline gap-3">
+              <li key={t.id} className="flex items-center gap-3">
                 <span className="num w-5 text-[var(--text-secondary)]">{i + 1}</span>
-                <span className="flex-1">
-                  {t.mine ? <RenameTeam leagueId={id} teamId={t.id} name={t.name} /> : <Link href={`/leagues/${id}/teams/${t.id}`} className="hover:underline">{t.name}</Link>}
-                  {t.mine && <Link href={`/leagues/${id}/teams/${t.id}`} className="ml-2 text-xs text-[var(--text-secondary)] underline">roster</Link>}
-                  <span className="block text-xs text-[var(--text-secondary)]">{t.managerName ?? "No manager"}{t.mine ? " (you)" : ""}</span>
+                <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} accent={t.manager?.accentColor} size={36} />
+                <span className="min-w-0 flex-1">
+                  <Link href={`/leagues/${id}/teams/${t.id}`} className="font-medium hover:underline">{t.name}</Link>
+                  {t.mine && <span className="ml-2 text-xs text-[var(--text-secondary)]">your team</span>}
+                  <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                    {t.manager && <Avatar name={t.manager.name} src={t.manager.imageUrl} accent={t.manager.accentColor} size={16} />}
+                    <span className="truncate">
+                      {t.managerName ?? "No manager"}
+                      {t.manager?.tagline ? <span className="italic"> · &ldquo;{t.manager.tagline}&rdquo;</span> : null}
+                    </span>
+                  </span>
                 </span>
               </li>
             ))}

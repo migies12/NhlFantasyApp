@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  customType,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -290,6 +291,10 @@ export const fantasyTeams = pgTable(
     managerUserId: text("manager_user_id").references(() => users.id, { onDelete: "set null" }),
     /** 1 = first in line for waiver claims. Set when the draft completes. */
     waiverPriority: integer("waiver_priority"),
+    /** 2-4 letters shown where space is tight. */
+    abbrev: text("abbrev"),
+    motto: text("motto"),
+    logoImageId: text("logo_image_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("fantasy_teams_league_idx").on(t.leagueId)],
@@ -482,3 +487,39 @@ export const waiverClaims = pgTable(
     uniqueIndex("waiver_claims_pending_uq").on(t.teamId, t.playerId).where(sql`${t.status} = 'pending'`),
   ],
 );
+
+/* ------------------------------------------------------------------ *
+ * Profiles and images                                                 *
+ * ------------------------------------------------------------------ */
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * Small uploaded images (avatars, team logos), already resized by the client to ~256px.
+ * Kept in Postgres so local and hosted setups need no extra service; can move to blob storage later
+ * by changing only how /api/images/:id serves them.
+ */
+export const images = pgTable(
+  "images",
+  {
+    id: text("id").primaryKey(),
+    ownerUserId: text("owner_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** "avatar" | "team_logo" */
+    purpose: text("purpose").notNull(),
+    contentType: text("content_type").notNull(),
+    bytes: bytea("bytes").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("images_owner_idx").on(t.ownerUserId)],
+);
+
+/** Fun, optional profile extras. The display name and avatar URL live on users (Better Auth). */
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  tagline: text("tagline"),
+  favoriteTeamId: integer("favorite_team_id").references(() => teams.id, { onDelete: "set null" }),
+  /** Hex color like #1f7a4d */
+  accentColor: text("accent_color"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

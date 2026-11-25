@@ -16,6 +16,8 @@ import { PRESETS, type ScoringRules } from "@nhl/stats";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { LeagueError } from "./errors";
+import { profilesFor } from "./profileService";
+import { imageUrl } from "./profiles";
 import { assertInviteUsable, hashInviteToken, inviteStatus, newInviteToken, type InviteStatus } from "./invites";
 import { can, type LeagueAction, type LeagueRole } from "./permissions";
 import { isoDay, parseScoringRules, scoringForDate, seasonStartDay } from "./scoring";
@@ -112,10 +114,11 @@ export async function getLeagueView(db: AnyDb, leagueId: string, userId: string,
     .where(eq(leagueMembers.leagueId, leagueId))
     .orderBy(asc(leagueMembers.joinedAt));
   const teams = await db
-    .select({ id: fantasyTeams.id, name: fantasyTeams.name, managerUserId: fantasyTeams.managerUserId })
+    .select({ id: fantasyTeams.id, name: fantasyTeams.name, managerUserId: fantasyTeams.managerUserId, abbrev: fantasyTeams.abbrev, motto: fantasyTeams.motto, logoImageId: fantasyTeams.logoImageId })
     .from(fantasyTeams)
     .where(eq(fantasyTeams.leagueId, leagueId))
     .orderBy(asc(fantasyTeams.createdAt));
+  const profiles = await profilesFor(db, members.map((m) => m.userId));
   const versions = await scoringHistory(db, leagueId);
   const managerName = new Map(members.map((m) => [m.userId, m.name]));
 
@@ -127,8 +130,14 @@ export async function getLeagueView(db: AnyDb, leagueId: string, userId: string,
       editScoring: can(role, "league.edit_scoring"),
       manageInvites: can(role, "league.manage_invites"),
     },
-    members: members.map((m) => ({ ...m, role: m.role as LeagueRole })),
-    teams: teams.map((t) => ({ ...t, managerName: t.managerUserId ? managerName.get(t.managerUserId) ?? null : null, mine: t.managerUserId === userId })),
+    members: members.map((m) => ({ ...m, role: m.role as LeagueRole, profile: profiles.get(m.userId) ?? null })),
+    teams: teams.map(({ logoImageId, ...t }) => ({
+      ...t,
+      logoUrl: imageUrl(logoImageId),
+      managerName: t.managerUserId ? managerName.get(t.managerUserId) ?? null : null,
+      manager: t.managerUserId ? profiles.get(t.managerUserId) ?? null : null,
+      mine: t.managerUserId === userId,
+    })),
     scoring: scoringForDate(versions, today) ?? null,
     scoringVersions: versions,
   };
