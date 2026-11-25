@@ -589,3 +589,21 @@ export const lineupEntries = pgTable(
   },
   (t) => [primaryKey({ columns: [t.teamId, t.day, t.playerId] }), index("lineup_entries_team_day_idx").on(t.teamId, t.day)],
 );
+
+/**
+ * Read model: a fantasy team's points on one day (active slots only), with the per-player breakdown.
+ * Recomputed when that day's games are reprocessed; today and yesterday are always recomputed on read.
+ */
+export const teamDayPoints = pgTable(
+  "team_day_points",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    points: real("points").notNull(),
+    /** [{ playerId, slot, points }] for every rostered player that day (bench included, not counted) */
+    breakdown: jsonb("breakdown").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.day] }), index("team_day_points_league_day_idx").on(t.leagueId, t.day)],
+);

@@ -1,0 +1,300 @@
+/**
+ * Head-to-head scoring: daily team points (cached in team_day_points), weekly matchup totals,
+ * and finalizing weeks once every game in them is in.
+ */
+import { fantasyTeams, games, leagueActivity, leagueMembers, leagues, leagueWeeks, matchups, playerGameOnIce, playerGameStats, teamDayPoints } from "@nhl/db";
+import { fantasyPoints, type ScoringRules } from "@nhl/stats";
+import { and, asc, between, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
+import { LeagueError } from "./errors";
+import { profilesFor } from "./profileService";
+import { imageUrl } from "./profiles";
+import { isActiveSlot } from "./lineup";
+import { lineupFor, nhlToday } from "./lineupService";
+import { addDaysIso } from "./schedule";
+import { scoringForDate } from "./scoring";
+import { scoringHistory, type AnyDb } from "./service";
+import { readSettings, type LeagueSettings, type RosterSlot } from "./settings";
+import { goalieStatLine, skaterStatLine } from "./statLines";
+
+export interface DayBreakdown {
+  playerId: number;
+  slot: RosterSlot;
+  points: number;
+  played: boolean;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Fantasy points for every rostered player of a team on one day, from that day's games. */
+async function computeTeamDay(db: AnyDb, settings: LeagueSettings, rules: ScoringRules, teamId: string, day: string, now: Date) {
+  const { rows } = await lineupFor(db, teamId, day, settings.roster, now);
+  const ids = rows.map((r) => r.playerId);
+  const stats = ids.length
+    ? await db
+        .select({ s: playerGameStats, cf5v5: sql<number>`coalesce(${playerGameOnIce.cf}, 0)` })
+        .from(playerGameStats)
+        .innerJoin(games, eq(games.id, playerGameStats.gameId))
+        .leftJoin(playerGameOnIce, and(eq(playerGameOnIce.gameId, playerGameStats.gameId), eq(playerGameOnIce.playerId, playerGameStats.playerId), eq(playerGameOnIce.strength, "5v5")))
+        .where(and(eq(games.gameDate, day), inArray(playerGameStats.playerId, ids)))
+    : [];
+  const breakdown: DayBreakdown[] = rows.map((r) => {
+    const st = stats.find((x) => x.s.playerId === r.playerId);
+    if (!st) return { playerId: r.playerId, slot: r.slot, points: 0, played: false };
+    const s = st.s;
+    const line =
+      s.position === "G"
+        ? goalieStatLine({
+            wins: s.decision === "W" ? 1 : 0,
+            losses: s.decision === "L" ? 1 : 0,
+            otl: s.decision === "O" ? 1 : 0,
+            saves: s.saves ?? 0,
+            goalsAgainst: s.goalsAgainst ?? 0,
+            shutouts: s.decision === "W" && (s.goalsAgainst ?? 0) === 0 ? 1 : 0,
+          })
+        : skaterStatLine({ ...s, cf5v5: Number(st.cf5v5) });
+    return { playerId: r.playerId, slot: r.slot, points: round2(fantasyPoints(line, rules)), played: s.toiSeconds > 0 };
+  });
+  const points = round2(breakdown.filter((b) => isActiveSlot(b.slot)).reduce((a, b) => a + b.points, 0));
+  return { points, breakdown };
+}
+
+/**
+ * Daily points for these teams over [from, to], recomputing stale days: missing, today or yesterday,
+ * or older than the last reprocessing of that day's games.
+ */
+export async function teamDays(db: AnyDb, leagueId: string, teamIds: string[], from: string, to: string, now = new Date()) {
+  const today = nhlToday(now);
+  const last = to < today ? to : today;
+  if (teamIds.length === 0 || from > last) return new Map<string, Map<string, { points: number; breakdown: DayBreakdown[] }>>();
+  const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
+  const settings = readSettings(l!.settings);
+  const versions = await scoringHistory(db, leagueId);
+  const cached = await db.select().from(teamDayPoints).where(and(inArray(teamDayPoints.teamId, teamIds), between(teamDayPoints.day, from, last)));
+  const processed = new Map(
+    (
+      await db
+        .select({ day: games.gameDate, at: max(games.processedAt) })
+        .from(games)
+        .where(between(games.gameDate, from, last))
+        .groupBy(games.gameDate)
+    ).map((r) => [r.day, r.at]),
+  );
+  const out = new Map<string, Map<string, { points: number; breakdown: DayBreakdown[] }>>();
+  for (const teamId of teamIds) {
+    const byDay = new Map<string, { points: number; breakdown: DayBreakdown[] }>();
+    for (let d = from; d <= last; d = addDaysIso(d, 1)) {
+      const c = cached.find((x) => x.teamId === teamId && x.day === d);
+      const lastProcessed = processed.get(d);
+      const stale = !c || d >= addDaysIso(today, -1) || (!!lastProcessed && lastProcessed > c.computedAt);
+      if (!stale) {
+        byDay.set(d, { points: c.points, breakdown: c.breakdown as DayBreakdown[] });
+        continue;
+      }
+      const rules = scoringForDate(versions, d)?.rules ?? {};
+      const v = await computeTeamDay(db, settings, rules, teamId, d, now);
+      await db
+        .insert(teamDayPoints)
+        .values({ leagueId, teamId, day: d, points: v.points, breakdown: v.breakdown, computedAt: new Date() })
+        .onConflictDoUpdate({ target: [teamDayPoints.teamId, teamDayPoints.day], set: { points: v.points, breakdown: v.breakdown, computedAt: new Date() } });
+      byDay.set(d, v);
+    }
+    out.set(teamId, byDay);
+  }
+  return out;
+}
+
+const sumDays = (m: Map<string, { points: number }> | undefined) => round2([...(m?.values() ?? [])].reduce((a, b) => a + b.points, 0));
+
+/** Live week totals for every matchup of a week (also writes them onto the matchup rows). */
+export async function weekScores(db: AnyDb, leagueId: string, week: number, now = new Date()) {
+  const [w] = await db.select().from(leagueWeeks).where(and(eq(leagueWeeks.leagueId, leagueId), eq(leagueWeeks.week, week)));
+  if (!w) return null;
+  const ms = await db.select().from(matchups).where(and(eq(matchups.leagueId, leagueId), eq(matchups.week, week)));
+  const teamIds = [...new Set(ms.flatMap((m) => [m.homeTeamId, m.awayTeamId].filter((x): x is string => !!x)))];
+  const days = await teamDays(db, leagueId, teamIds, w.start, w.end, now);
+  const totals = new Map(teamIds.map((t) => [t, sumDays(days.get(t))]));
+  for (const m of ms) {
+    if (m.finalizedAt) continue;
+    await db
+      .update(matchups)
+      .set({ homePoints: totals.get(m.homeTeamId) ?? 0, awayPoints: m.awayTeamId ? totals.get(m.awayTeamId) ?? 0 : null })
+      .where(eq(matchups.id, m.id));
+  }
+  return { week: w, days, totals };
+}
+
+/** Median of the week's team totals, for the team that plays the median in odd-sized leagues. */
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+/**
+ * Marks weeks final once they have ended and every NHL game in them is processed:
+ * stores totals, the winner or a tie. Safe to call on every page load.
+ */
+export async function finalizeDueWeeks(db: AnyDb, leagueId: string, now = new Date(), breakTie?: (a: string, b: string) => string) {
+  const today = nhlToday(now);
+  const due = await db
+    .select()
+    .from(leagueWeeks)
+    .where(and(eq(leagueWeeks.leagueId, leagueId), isNull(leagueWeeks.finalizedAt), sql`${leagueWeeks.end} < ${today}`))
+    .orderBy(asc(leagueWeeks.week));
+  const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
+  const h2h = readSettings(l?.settings).h2h;
+  let done = 0;
+  for (const w of due) {
+    const [pending] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(games)
+      .where(and(gte(games.gameDate, w.start), lte(games.gameDate, w.end), inArray(games.gameType, [2, 3]), isNull(games.processedAt), sql`${games.state} <> 'PPD'`));
+    if ((pending?.n ?? 0) > 0) break; // later weeks wait for this one
+    const scored = await weekScores(db, leagueId, w.week, now);
+    const ms = await db.select().from(matchups).where(and(eq(matchups.leagueId, leagueId), eq(matchups.week, w.week)));
+    const med = median([...(scored?.totals.values() ?? [])]);
+    await db.transaction(async (tx) => {
+      for (const m of ms) {
+        const home = m.homePoints ?? 0;
+        const away = m.awayTeamId ? m.awayPoints ?? 0 : h2h.oddTeams === "median" ? med : null;
+        let winner: string | null = null;
+        let tie = false;
+        if (away === null) winner = null; // bye: no result
+        else if (home > away) winner = m.homeTeamId;
+        else if (away > home) winner = m.awayTeamId; // null when the median "won"
+        else if (m.awayTeamId && (!h2h.allowTies || m.kind !== "regular") && breakTie) winner = breakTie(m.homeTeamId, m.awayTeamId);
+        else tie = true;
+        await tx.update(matchups).set({ winnerTeamId: winner, isTie: tie, awayPoints: m.awayTeamId ? m.awayPoints : away, finalizedAt: now }).where(eq(matchups.id, m.id));
+      }
+      await tx.update(leagueWeeks).set({ finalizedAt: now }).where(and(eq(leagueWeeks.leagueId, leagueId), eq(leagueWeeks.week, w.week)));
+      await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "season.week_final", payload: { week: w.week } });
+    });
+    done++;
+  }
+  return done;
+}
+
+export async function teamsById(db: AnyDb, leagueId: string) {
+  const rows = await db.select().from(fantasyTeams).where(eq(fantasyTeams.leagueId, leagueId));
+  return new Map(rows.map((t) => [t.id, t]));
+}
+
+/* ----------------------------- read views ----------------------------- */
+
+
+async function requireMember(db: AnyDb, leagueId: string, userId: string) {
+  const [m] = await db.select({ role: leagueMembers.role }).from(leagueMembers).where(and(eq(leagueMembers.leagueId, leagueId), eq(leagueMembers.userId, userId)));
+  if (!m) throw new LeagueError("not_found", "League not found.");
+}
+
+async function currentWeekNumber(db: AnyDb, leagueId: string, today: string) {
+  const weeks = await db.select().from(leagueWeeks).where(eq(leagueWeeks.leagueId, leagueId)).orderBy(asc(leagueWeeks.week));
+  return (weeks.find((w) => w.start <= today && today <= w.end) ?? weeks.find((w) => w.start > today) ?? weeks.at(-1))?.week ?? null;
+}
+
+/** All matchups of a week with live totals. */
+export async function getScoreboard(db: AnyDb, leagueId: string, userId: string, week?: number, now = new Date()) {
+  await requireMember(db, leagueId, userId);
+  await finalizeDueWeeks(db, leagueId, now);
+  const today = nhlToday(now);
+  const wk = week ?? (await currentWeekNumber(db, leagueId, today));
+  const allWeeks = await db.select().from(leagueWeeks).where(eq(leagueWeeks.leagueId, leagueId)).orderBy(asc(leagueWeeks.week));
+  if (wk === null) return { week: null, weeks: [], matchups: [], today };
+  await weekScores(db, leagueId, wk, now);
+  const teams = await teamsById(db, leagueId);
+  const ms = await db.select().from(matchups).where(and(eq(matchups.leagueId, leagueId), eq(matchups.week, wk)));
+  const team = (id: string | null) => {
+    const t = id ? teams.get(id) : null;
+    return t ? { id: t.id, name: t.name, abbrev: t.abbrev, logoUrl: imageUrl(t.logoImageId), mine: t.managerUserId === userId } : null;
+  };
+  const w = allWeeks.find((x) => x.week === wk)!;
+  return {
+    today,
+    week: { week: w.week, start: w.start, end: w.end, kind: w.kind, final: !!w.finalizedAt },
+    weeks: allWeeks.map((x) => ({ week: x.week, kind: x.kind })),
+    matchups: ms.map((m) => ({
+      id: m.id,
+      home: team(m.homeTeamId),
+      away: team(m.awayTeamId),
+      homePoints: m.homePoints ?? 0,
+      awayPoints: m.awayPoints,
+      winnerTeamId: m.winnerTeamId,
+      isTie: m.isTie,
+      final: !!m.finalizedAt,
+      kind: m.kind,
+    })),
+  };
+}
+export type Scoreboard = Awaited<ReturnType<typeof getScoreboard>>;
+
+/** One matchup: both lineups for a day, points per player that day and for the week, daily totals. */
+export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string, userId: string, day?: string, now = new Date()) {
+  await requireMember(db, leagueId, userId);
+  await finalizeDueWeeks(db, leagueId, now);
+  const [m] = await db.select().from(matchups).where(and(eq(matchups.id, matchupId), eq(matchups.leagueId, leagueId)));
+  if (!m) throw new LeagueError("not_found", "Matchup not found.");
+  const scored = await weekScores(db, leagueId, m.week, now);
+  const w = scored!.week;
+  const today = nhlToday(now);
+  const d = day && day >= w.start && day <= w.end ? day : today < w.start ? w.start : today > w.end ? w.end : today;
+  const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
+  const settings = readSettings(l!.settings);
+  const teams = await teamsById(db, leagueId);
+  const managers = await profilesFor(db, [...teams.values()].map((t) => t.managerUserId).filter((x): x is string => !!x));
+  const [fresh] = await db.select().from(matchups).where(eq(matchups.id, matchupId));
+
+  const side = async (teamId: string | null) => {
+    if (!teamId) return null;
+    const t = teams.get(teamId)!;
+    const byDay = scored!.days.get(teamId) ?? new Map();
+    const { rows } = await lineupFor(db, teamId, d, settings.roster, now);
+    const dayPts = byDay.get(d)?.breakdown ?? [];
+    const weekPts = new Map<number, number>();
+    for (const v of byDay.values()) for (const b of v.breakdown as DayBreakdown[]) if (isActiveSlot(b.slot)) weekPts.set(b.playerId, round2((weekPts.get(b.playerId) ?? 0) + b.points));
+    // Games still to play this week from active slots (today's unstarted games onward).
+    let gamesLeft = 0;
+    for (let x = today < w.start ? w.start : today; x <= w.end; x = addDaysIso(x, 1)) {
+      const lu = await lineupFor(db, teamId, x, settings.roster, now);
+      gamesLeft += lu.rows.filter((r) => isActiveSlot(r.slot) && r.game && !r.game.started).length;
+    }
+    const mgr = t.managerUserId ? managers.get(t.managerUserId) ?? null : null;
+    return {
+      id: t.id,
+      name: t.name,
+      abbrev: t.abbrev,
+      logoUrl: imageUrl(t.logoImageId),
+      mine: t.managerUserId === userId,
+      manager: mgr ? { name: mgr.name, imageUrl: mgr.imageUrl, accentColor: mgr.accentColor } : null,
+      total: scored!.totals.get(teamId) ?? 0,
+      gamesLeft,
+      daily: [...byDay.entries()].map(([day_, v]) => ({ day: day_, points: v.points })),
+      players: rows.map((r) => ({
+        playerId: r.playerId,
+        name: r.name,
+        position: r.position,
+        nhlTeam: r.nhlTeam,
+        headshotUrl: r.headshotUrl,
+        slot: r.slot,
+        active: isActiveSlot(r.slot),
+        game: r.game,
+        dayPoints: dayPts.find((b: DayBreakdown) => b.playerId === r.playerId)?.points ?? null,
+        weekPoints: weekPts.get(r.playerId) ?? 0,
+      })),
+    };
+  };
+
+  return {
+    id: m.id,
+    week: { week: w.week, start: w.start, end: w.end, kind: w.kind, final: !!w.finalizedAt },
+    day: d,
+    today,
+    home: await side(m.homeTeamId),
+    away: await side(m.awayTeamId),
+    vsMedian: !m.awayTeamId && settings.h2h.oddTeams === "median",
+    medianPoints: !m.awayTeamId ? fresh?.awayPoints ?? null : null,
+    winnerTeamId: fresh?.winnerTeamId ?? null,
+    isTie: fresh?.isTie ?? false,
+    final: !!fresh?.finalizedAt,
+  };
+}
+export type MatchupView = Awaited<ReturnType<typeof getMatchup>>;

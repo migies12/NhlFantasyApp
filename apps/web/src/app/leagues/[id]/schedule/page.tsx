@@ -59,12 +59,12 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                 {w.matchups.map((m) => {
                   const mine = m.home?.mine || m.away?.mine;
                   return (
-                    <li key={m.id} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${mine ? "bg-[var(--surface-2)] font-semibold" : ""}`}>
+                    <li key={m.id}><Link href={`/leagues/${id}/matchups/${m.id}`} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-[var(--surface-2)] ${mine ? "bg-[var(--surface-2)] font-semibold" : ""}`}>
                       <span className="flex flex-1 items-center gap-2 truncate">
                         {m.home && <TeamLogo name={m.home.name} abbrev={m.home.abbrev} src={m.home.logoUrl} size={24} />}
                         <span className="truncate">{m.home?.name}</span>
                       </span>
-                      <span className="text-xs text-[var(--text-secondary)]">vs</span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-[var(--text-secondary)]">{m.final || (m.homePoints ?? 0) > 0 ? `${(m.homePoints ?? 0).toFixed(1)} – ${m.awayPoints == null ? "–" : m.awayPoints.toFixed(1)}` : "vs"}</span>
                       <span className="flex flex-1 items-center justify-end gap-2 truncate text-right">
                         {m.away ? (
                           <>
@@ -75,7 +75,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                           <span className="text-[var(--text-secondary)]">{s.settings.oddTeams === "median" ? "League median" : "Bye"}</span>
                         )}
                       </span>
-                    </li>
+                    </Link></li>
                   );
                 })}
               </ul>
