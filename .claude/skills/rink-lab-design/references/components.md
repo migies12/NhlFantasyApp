@@ -11,7 +11,9 @@ Shared pieces that already exist (reuse them):
 | Player photo | `PlayerHeadshot` | `components/Badges.tsx` |
 | Person avatar / fantasy team logo | `Avatar`, `TeamLogo` | `components/Avatar.tsx` |
 | Team colour | `teamColor(abbrev)` | `lib/teamColors.ts` |
-| Form/button classes | `inputCls`, `btnCls`, `primaryBtnCls`, `FormError` | `components/ui.tsx` |
+| Form/button classes | `inputCls`, `btnCls`, `primaryBtnCls`, `dangerBtnCls`, `smallBtnCls`, `cardCls`, `FormError` | `components/ui.tsx` |
+| League section tabs | `LeagueTabs` (rendered by the league layout) | `components/league/LeagueTabs.tsx` |
+| Standings table | `StandingsTable` | `components/league/StandingsTable.tsx` |
 | Top-bar link | `NavLink` | `components/NavLink.tsx` |
 | Charts | `RollingChart`, `ShotMap` | `components/` |
 
@@ -22,8 +24,8 @@ Note the two `TeamLogo`s: `Badges.tsx` is the NHL club logo, `Avatar.tsx` is a f
 ```tsx
 <header className="flex flex-wrap items-end justify-between gap-3">
   <div>
-    <h1 className="page-title">{league.name}</h1>
-    <p className="lede mt-2">{teams.length} teams, head-to-head points</p>
+    <h1 className="page-title">Standings</h1>
+    <p className="lede mt-2">Top 4 make the playoffs.</p>
   </div>
   <div className="flex gap-2">{/* one primary, rest secondary */}</div>
 </header>
@@ -76,28 +78,44 @@ Note the two `TeamLogo`s: `Badges.tsx` is the NHL club logo, `Avatar.tsx` is a f
 </div>
 ```
 
-## Matchup scoreboard (H2H)
+## Matchup hero (see `app/leagues/[id]/matchups/[matchupId]/page.tsx`)
 
 ```tsx
-<article className="overflow-hidden rounded-[14px] bg-[var(--navy)] text-white">
-  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-4">
-    <TeamSide team={home} />
-    <div className="flex items-center gap-3 font-display text-4xl font-extrabold leading-none tabular-nums sm:text-5xl">
-      <span className={homeLeads ? "text-white" : "text-white/55"}>{home.points.toFixed(1)}</span>
-      <span className="text-base text-white/45">vs</span>
-      <span className={homeLeads ? "text-white/55" : "text-white"}>{away.points.toFixed(1)}</span>
-    </div>
-    <TeamSide team={away} align="right" />
+<section className="rounded-[18px] border border-[var(--grid)] bg-gradient-to-b from-[var(--surface-2)] to-[var(--surface-1)] p-4 sm:p-5">
+  <div className="flex items-center justify-between text-sm text-[var(--text-secondary)]">
+    {live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span className="badge badge-soft">Final</span>}
+    <span>Week 8, Nov 23 – Nov 29</span>
   </div>
-  <footer className="flex justify-between bg-white/5 px-4 py-2 text-xs text-white/70">
-    {live ? <LiveLamp /> : <span>Final</span>}
-    <span>{periodLabel}</span>
-  </footer>
-</article>
+  <div className="mt-4 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
+    <Header side={home} />
+    <div className="score flex items-center gap-3 text-5xl sm:text-6xl">
+      <span className={awayLeads ? "text-[var(--text-muted)]" : ""}>{home.toFixed(1)}</span>
+      <span className="text-xl text-[var(--text-muted)]">–</span>
+      <span className={homeLeads ? "text-[var(--text-muted)]" : ""}>{away.toFixed(1)}</span>
+    </div>
+    <Header side={away} right />
+  </div>
+  {/* points-share bar */}
+  <div className="mt-4 flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--surface-3)]">
+    <span className="rounded-full bg-[var(--action)]" style={{ width: `${share}%` }} />
+    <span className="flex-1 rounded-full bg-[var(--text-muted)]" />
+  </div>
+  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="chip"><div className="stat-label">Games left</div><div className="chip-value">9</div></div>
+  </div>
+</section>
 ```
 
-`TeamSide`: fantasy `TeamLogo` (40px) + name (600) + record line (`text-xs text-white/65`).
-`LiveLamp`: `<span className="inline-flex items-center gap-1.5 font-bold tracking-wider"><span className="h-2 w-2 rounded-full bg-[#ff3b4e] shadow-[0_0_0_3px_rgba(255,59,78,.3)]" />LIVE</span>`.
+## Section tabs and filters
+
+```tsx
+<nav className="tabs" aria-label="Player type">
+  <Link href="/" className="tab" aria-current={active ? "page" : undefined}>Skaters</Link>
+</nav>
+<div className="tabs">
+  {POSITIONS.map((p) => <button key={p} className="tab" aria-pressed={pos === p} onClick={() => setPos(p)}>{p}</button>)}
+</div>
+```
 
 ## Team-colour hero
 
@@ -111,19 +129,21 @@ Note the two `TeamLogo`s: `Badges.tsx` is the NHL club logo, `Avatar.tsx` is a f
 </div>
 ```
 
-## Status badges (follow the jersey-patch spec)
+## Badges and notices
 
 ```tsx
-const base = "inline-block rounded-[5px] px-1.5 py-px font-display text-[12px] font-bold leading-4 tracking-wide";
-// DTD:  `${base} bg-[color-mix(in_srgb,var(--warn)_16%,transparent)] text-[var(--warn)]`
-// IR:   `${base} bg-[var(--red)] text-white`
-// WAIV: `${base} text-[var(--warn)] ring-[1.5px] ring-inset ring-[var(--warn)]`
+<span className="badge badge-soft">Final</span>
+<span className="badge badge-win">W</span>
+<span className="badge badge-warn">DTD</span>
+<span className="badge badge-live">IR</span>
+<span className="badge badge-action">This week</span>
+<div className="notice">Drop Matt Boldy to add Kirill Kaprizov?</div>
 ```
 
 ## Deltas
 
 ```tsx
-<span className={`num text-sm font-semibold ${d >= 0 ? "text-[var(--win)]" : "text-[var(--red)]"}`}>
+<span className={`num text-sm font-semibold ${d >= 0 ? "text-win" : "text-loss"}`}>
   {d >= 0 ? "▲" : "▼"} {Math.abs(d).toFixed(1)}
 </span>
 ```

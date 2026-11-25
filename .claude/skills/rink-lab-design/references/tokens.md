@@ -1,49 +1,46 @@
-# Tokens
+# Tokens ("Game night")
 
-Current tokens live in `apps/web/src/app/globals.css`. This file records them plus the
-planned additions, so a new token gets the same light and dark values everywhere.
-
-## Existing (in globals.css)
+All tokens live in `apps/web/src/app/globals.css`. Every new token gets a light and a dark
+value in the same commit.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--page` | `#f4f8fc` | `#0b1626` | Page (the ice) |
-| `--surface-1` | `#ffffff` | `#11203a` | Panels, tables |
-| `--surface-2` | `#eef3f9` | `#162845` | Table headers, chips, headshot backdrop |
-| `--text-primary` | `#0f1e33` | `#e7eef7` | Body text |
-| `--text-secondary` | `#52637a` | `#9aacc3` | Labels, meta |
-| `--grid` | `#dce4ee` | `#243756` | Borders, dividers |
-| `--navy` | `#0b2545` | `#071122` | Header, scoreboards |
-| `--blue` | `#1d4ed8` | `#7aa7ff` | Link / action text, sorted column |
-| `--red` | `#d3263a` | `#ff5b6c` | Live / danger / loss text |
-| `--row-alt` | `#f8fbfe` | `#13243f` | Zebra rows |
-| `--row-hover` | `#eaf1fb` | `#1a3156` | Row hover |
-| `--series-1` | `#257de0` | `#338ced` | Chart series 1 |
-| `--series-2` | `#f47230` | `#e76624` | Chart series 2 |
-| `--ice` | `#ffffff` | `#142744` | Shot map ice |
-| `--ice-line` | `#c9d6e6` | `#2c4268` | Shot map markings |
-| `--rink-blue` | `#2f6fe0` | `#5b8fff` | Blue-line fills, rules, strip |
-| `--rink-red` | `#d3263a` | `#ff5b6c` | Goal-line fills, rules, strip, active nav |
+| `--page` | `#eef2f7` | `#070d18` | Page |
+| `--surface-1` | `#ffffff` | `#0f1a2c` | Cards, tables |
+| `--surface-2` | `#f3f6fa` | `#15223a` | Chips, inputs, secondary buttons, hero gradient top |
+| `--surface-3` | `#e6ecf4` | `#1d2d48` | Slot/position chips, headshot backdrop, bar tracks |
+| `--grid` | `#dfe6ef` | `#1f2f4a` | Borders, dividers |
+| `--text-primary` | `#0b1628` | `#eef3fa` | Body |
+| `--text-secondary` | `#56677f` | `#8fa0b9` | Labels, meta |
+| `--text-muted` | `#8393a8` | `#62748f` | Table headers, trailing scores, placeholders |
+| `--header` / `--navy` | `#0a1424` | `#050a13` | Top bar |
+| `--action` | `#1f63e6` | `#2f7bff` | Primary buttons, active tabs, selection |
+| `--action-hover` | `#1a55c7` | `#4a8cff` | Primary hover |
+| `--action-soft` | 10% action | 16% action | Your row, scoring rows, focus ring |
+| `--blue` | `#1f56c8` | `#7fb0ff` | Text links, PP2 outline |
+| `--live` | `#e0213a` | `#ff3b4e` | Live pill, dot, live game times |
+| `--red` | `#d3263a` | `#ff5d6e` | Losses, errors, destructive, PK2 outline |
+| `--win` | `#0f9d58` | `#2ee58a` | Wins, positive points |
+| `--warn` | `#b86e00` | `#ffb020` | DTD, waivers, projected |
+| `--gold` | `#b48a00` | `#ffd34d` | First place |
+| `--pp-fill` | `#1f63e6` | `#1f63e6` | Solid PP1 badge |
+| `--pk-fill` | `#d3263a` | `#d3263a` | Solid PK1 / confirmed starter |
+| `--row-alt` | `#fafbfd` | `#0d1828` | Zebra rows |
+| `--row-hover` | `#f0f5fc` | `#14223a` | Row hover |
+| `--series-1` | `#257de0` | `#338ced` | Chart series 1 only |
+| `--series-2` | `#f47230` | `#e76624` | Chart series 2 only |
+| `--ice`, `--ice-line` | `#ffffff`, `#c9d6e6` | `#142744`, `#2c4268` | Shot map rink |
+| `--rink-blue`, `--rink-red` | `#2f6fe0`, `#d3263a` | `#5b8fff`, `#ff5b6c` | Shot map markings, wordmark |
 
-## Planned (add when first used, both modes together)
-
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| `--win` | `#15803d` | `#4ade80` | Wins, positive deltas |
-| `--warn` | `#b45309` | `#fbbf24` | DTD, pending waivers, projected |
-| `--gold` | `#c9a227` | `#facc15` | First place, leaders |
-| `--pp-fill` | `#1d4ed8` | `#1d4ed8` | Solid PP1 badge (stays saturated in dark) |
-| `--pk-fill` | `#c21f33` | `#c21f33` | Solid PK1 / confirmed starter badge |
-| `--btn-primary` | `#1d4ed8` | `#2f6fe0` | Primary button fill (white text) |
-
-Text-on-colour contrast: white on `--pp-fill`, `--pk-fill`, `--btn-primary` and `--navy`
-passes AA. `--warn` and `--gold` are for text on a 16% wash or for icons, never for
-white text on a solid fill in light mode.
+Contrast: white text passes AA on `--action`, `--pp-fill`, `--pk-fill`, `--header` and `--live`.
+`--warn`, `--win` and `--gold` are text or icon colours (or text on their own 16% wash), never
+white-text fills, except `.btn-win`, which uses dark ink `#03210f`.
 
 ## Scale
 
-- Spacing: 4px grid (Tailwind `1` = 4px). Prefer 2, 3, 4, 5, 6, 8.
-- Radii: 5px badges, 6px chips / logo squares, 10px controls / buttons, 14px panels /
-  tables, 16–20px heroes, full for people.
-- Font sizes (rem): 0.75 meta, 0.8125 labels and headers, 0.9375 body and cells,
-  1.35 section title, 2.25 big stat, 2–2.75 page title, 2.5–6 scores and jersey numbers.
+- Spacing: 4px grid (Tailwind `1` = 4px).
+- Radii: 6px badges, 10px inputs, 12px chips and notices, 16px cards and tables, 18px heroes,
+  full for buttons, tabs, pills, people.
+- Font sizes (rem): 0.72–0.75 meta and table headers, 0.8125 labels, 0.875 buttons and tabs,
+  0.9375 body and cells, 1.3 section titles, 1.35 chip values, 2.25 big stats, 2–2.75 page
+  titles, 2.5–3.75 hero scores.

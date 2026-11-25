@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <>
                   <Link href="/profile" className="flex items-center gap-2 hover:text-white" title="Edit your profile">
                     <Avatar name={user.name} src={user.image} size={26} />
-                    <span>{user.name}</span>
+                    <span className="hidden sm:inline">{user.name}</span>
                   </Link>
                   <SignOutButton />
                 </>

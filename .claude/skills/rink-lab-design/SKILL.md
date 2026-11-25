@@ -1,203 +1,144 @@
 ---
 name: rink-lab-design
-description: Rink Lab's visual design system ("Arena night"): palette tokens, typography, spacing, radii, stat tables, panels, matchup scoreboards, badges, headshots, team colours, dark mode, and do's and don'ts. Use whenever building, restyling or reviewing any UI in apps/web (pages, components, Tailwind classes, globals.css, charts), so new screens match the hockey look instead of generic defaults.
+description: Rink Lab's visual design system ("Game night"): a sportsbook-style, dark-first look with palette tokens, typography, spacing, pill buttons and tabs, stat tables, panels, matchup scoreboards, stat chips, live states, badges, headshots, team colours, dark and light mode, and do's and don'ts. Use whenever building, restyling or reviewing any UI in apps/web (pages, components, Tailwind classes, globals.css, charts), so new screens match instead of drifting to generic defaults.
 ---
 
-# Rink Lab design system: "Arena night"
+# Rink Lab design system: "Game night"
 
-Rink Lab should feel like a hockey arena at game time: a clean sheet of ice, a navy
-scoreboard overhead, and the rink markings as the only strong colours. It is a stats
-and fantasy tool first, so density, legible numbers and calm structure beat decoration.
+Rink Lab should feel like a sportsbook app on game night: deep navy-black surfaces stacked
+in layers, one bright action blue, a red lamp for anything live, green for wins, and big
+condensed scoreboard numbers. Neat, clean and dense, never cluttered. It is a stats and
+fantasy tool first, so legible numbers and calm structure beat decoration.
 
-The source of truth is `apps/web/src/app/globals.css` (tokens and shared classes) and
-`apps/web/src/app/layout.tsx` (fonts, header, rink strip). Read both before changing UI.
-Reuse what exists before inventing: see `references/components.md` for the shared
-components and copy-ready patterns.
+Source of truth: `apps/web/src/app/globals.css` (tokens and every shared class) and
+`apps/web/src/app/layout.tsx` (fonts, header). Read both before changing UI. Reuse before
+inventing: `references/components.md` lists the shared components and copy-ready patterns,
+`references/tokens.md` every colour in both modes.
 
-## The one idea
+## Colour roles
 
-The rink is the palette. Everything maps to something on or around the ice:
+Dark mode is the hero look; light mode mirrors the same roles. Mode follows the device
+(`prefers-color-scheme`). Use tokens only.
 
-| Rink thing | Token | Used for |
+| Role | Token | Used for |
 |---|---|---|
-| The ice | `--page` | Page background |
-| Boards / glass | `--surface-1`, `--surface-2` | Panels, table headers, chips |
-| Puck / scoreboard | `--navy` | Top bar, matchup scoreboards, the darkest emphasis |
-| Blue line | `--blue` (text), `--rink-blue` (fills, rules) | Links, primary actions, selection, sorted column, power play |
-| Goal line / goal light | `--red` (text), `--rink-red` (fills, rules) | Live, active nav, penalty kill, destructive, losses, confirmed starter |
-| Chart series | `--series-1`, `--series-2` | Charts only, validated data-viz pair. Never for buttons or avatars in new code |
+| Page | `--page` | Background behind everything |
+| Surfaces | `--surface-1` → `--surface-2` → `--surface-3` | Cards; chips, inputs, table hover; slot chips, headshot backdrop, bar tracks. Each layer is one step lighter (dark) or greyer (light) |
+| Lines | `--grid` | 1px borders and dividers |
+| Text | `--text-primary`, `--text-secondary`, `--text-muted` | Body; labels and meta; table headers, trailing scores, placeholders (muted is not for anything people must read) |
+| Header | `--header` (`--navy`) | Top bar only |
+| Action | `--action`, `--action-hover`, `--action-soft` | Primary buttons, active tab, selection, sorted column, your own row, points-share bar |
+| Link | `--blue` | Inline text links |
+| Live | `--live` | Live pill and dot, live game times |
+| Loss / danger | `--red` | Losses, negative deltas, errors, destructive buttons |
+| Win | `--win` | Wins, positive points, gains, W streaks |
+| Warn | `--warn` | Day-to-day injuries, pending waivers, projected states |
+| Gold | `--gold` | First place only |
+| PP / PK fills | `--pp-fill`, `--pk-fill` | Solid unit badges, confirmed starter |
+| Charts | `--series-1`, `--series-2` | Charts only, never buttons or avatars |
 
-Semantic additions (add to `globals.css` with light and dark values when first needed;
-values in `references/tokens.md`):
-
-- `--win` green: wins, positive deltas, "added" activity.
-- `--warn` amber: day-to-day injuries, pending waivers, "projected" (not confirmed) states.
-- `--gold`: first place, category leaders, trophies. Use rarely; it is a medal, not an accent.
-
-Blue and red carry meaning (PP vs PK, action vs live/danger). Never use them as
-interchangeable decoration.
+One action colour. Everything clickable that is "the thing to do" is `--action`; everything
+else is a quiet surface button. Red means live or bad, green means good, gold means first.
 
 ## Typography
 
-Two families, already loaded in `layout.tsx` via `next/font`:
-
 - **Barlow Condensed** (`font-display`, 600/700/800): the scoreboard voice. Page titles,
-  section titles, big numbers, jersey numbers, badges, scores.
-- **Barlow** (`font-sans`, 400–700): everything else: body, labels, table cells, buttons.
-
-Scale (use the classes, don't re-create them with ad hoc sizes):
+  section titles, scores, big stats, chip values, badges, ranks, jersey numbers.
+- **Barlow** (`font-sans`, 400–700): body, labels, table cells, buttons, tabs.
 
 | Role | Class / spec |
 |---|---|
-| Page title | `.page-title` Condensed 800, clamp(2rem → 2.75rem), line-height 1 |
-| Score / jersey number | Condensed 800, 2.5–6rem, tabular |
-| Big stat | `.big-stat` Condensed 700, 2.25rem, tabular |
-| Section title | `.section-title` Condensed 700, 1.35rem |
-| Body | Barlow 400, 0.9375–1rem, `.lede` for intros (max 68ch, secondary colour) |
-| Table cell | 0.9375rem, tabular |
-| Stat label | `.stat-label` Barlow 500, 0.8125rem, secondary colour, sentence case |
-| Table header | 0.8125rem, 600, uppercase, 0.02em tracking (the one place caps are standard) |
+| Page title | `.page-title` Condensed 800, 2–2.75rem, line-height 1 |
+| Score | `.score` Condensed 800, tabular; 2xl in lists, 4xl–6xl in heroes |
+| Big stat | `.big-stat` Condensed 700, 2.25rem |
+| Chip value | `.chip-value` Condensed 700, 1.35rem |
+| Section title | `.section-title` Condensed 700, 1.3rem |
+| Body | Barlow 400, 0.9375–1rem; `.lede` for intros |
+| Stat label | `.stat-label` 500, 0.8125rem, secondary, sentence case |
+| Table header | 0.75rem, 600, uppercase, 0.04em tracking, muted |
 
-Rules:
-- Every number that can line up with another number uses tabular figures (`.num`,
-  `.big-stat`, `.stat-table` already do). Right-align numeric columns (`.r`).
-- Uppercase is reserved for table headers, badge abbreviations (PP1, DTD, IR) and the
-  LIVE lamp. No tracked-out caps eyebrow above every heading.
-- Sentence case everywhere else, including buttons ("Add player", not "Add Player").
-- Write stat abbreviations the way hockey fans do (G, A, P, +/-, PIM, SOG, TOI, SV%,
-  GAA, FPts) and give each a `title` with the full name.
+- Numbers that line up are tabular (`.num`, `.score`, `.stat-table`) and right-aligned (`.r`).
+- Uppercase only for table headers, badge abbreviations (PP1, DTD) and the LIVE pill.
+- Sentence case for everything else, buttons included ("Set my lineup").
+- Hockey abbreviations (G, A, P, SOG, TOI, SV%, FPts) carry a `title` with the full name.
 
-## Spacing, radii, elevation
+## Shape and space
 
-- 4px grid. Common steps: 4, 8, 12, 16, 20, 24, 32. Page sections are `space-y-8`;
-  inside a panel `gap-3`/`gap-4`. Main container is `max-w-7xl px-4 py-8` (from layout).
-- Radii have a hierarchy, small things get small corners:
-  badges 5px, position chips and team logo squares 6px, controls and buttons 10px,
-  panels and tables 14px, hero cards 16–20px (`rounded-2xl`), headshots and avatars full.
-- Flat by default: 1px `--grid` borders, no drop shadows on cards. Only the sticky
-  header and menus/popovers float (`shadow-sm` / `shadow-lg`).
-- Touch targets at least 40px tall (`.ctl` has `min-height: 2.5rem`).
+- 4px grid. Page sections `space-y-6`/`space-y-8`, inside cards `gap-3`/`gap-4`.
+- Radii by size: badges 6px, inputs 10px, chips 12px, cards and tables 16px, heroes 18px,
+  buttons, tabs, pills and people fully round.
+- Layered, not shadowed: depth comes from surface steps and 1px `--grid` borders. No drop
+  shadows on cards (only menus and popovers).
+- Your own things get `--action`: `.panel-hot` on your matchup card, `tr.mine` in tables.
 
-## Components
+## Components (classes in globals.css)
 
-**Panels** (`.panel`): white surface, 1px grid border, 14px radius. A 3px top rule says
-what kind of panel it is: `.panel-blue` for your stuff and neutral info, `.panel-red` for
-live, alerts or things needing action. Most panels have no rule. Don't nest panels.
-
-**Stat tables** (`.table-wrap` + `.stat-table`): sticky header on `--surface-2`, zebra
-rows, hover row, sticky first column (`.sticky-col`) for the player. The sorted column
-gets `th.sorted` (blue text, 2px blue underline) and bold cells. Rows are 48–56px when
-they hold a headshot (36–40px). Keep tables the densest thing on the page; no cards
-inside rows.
-
-**Player cell**: headshot (36–40px) + name (600) + a meta line under it in secondary text
-(team abbrev, position chip, injury badge). Name links to `/players/:id`.
-
-**Headshots** (`PlayerHeadshot` in `components/Badges.tsx`): always round, `--surface-2`
-backdrop, 1px grid ring, `object-top`, initials fallback in Condensed. Sizes: 24 (inline
-text), 32 (dense lists), 36–40 (tables), 56 (cards), 96 (player hero). Optional team dot:
-a 12px circle in the team colour at bottom-right with a 2px `--surface-1` ring.
-
-**Badges = jersey patches** (`UnitBadge`, `StarterBadge`, `PositionBadge`): Condensed bold
-12–13px, 5px corners, 1px vertical padding. Unit 1 / confirmed is solid, unit 2 /
-projected is outlined (1.5px inset ring) or dashed. Status badges: DTD on a 16% `--warn`
-wash with `--warn` text, IR/OUT solid `--red`, waivers outlined `--warn`. New badges follow
-the same solid = certain, outlined = tentative logic.
-
-**Buttons**: primary is solid `--blue` with white text; secondary is `--surface-1` with a
-grid border; destructive is outlined `--red` (solid red only in a confirm step). 10px
-radius, 600 weight, `px-3.5 py-2`. One primary per view. Label says exactly what happens.
-
-**Matchup scoreboard** (H2H, new): a navy card in both modes. Team logo square + name +
-record (W–L–T, standing) on each side, scores in Condensed 800 in the middle. The leading
-score is white, the trailing one `white/55`. A footer strip (`bg-white/5`) for period
-dates and a LIVE lamp (red dot with a soft glow + "LIVE") only while games are in
-progress. This is the one place a dark block sits inside light pages; don't reuse the
-navy card for anything that isn't a score.
-
-**Big-stat tiles**: `.stat-label` above `.big-stat`, optional delta below in `--win` (▲) or
-`--red` (▼) with a sign. Group them in a hairline grid (`gap-px` on a `--grid`
-background) like the player hero does, rather than separate floating cards.
-
-**Charts**: use `--series-1`/`--series-2`, `--grid` gridlines, tabular axis labels, no
-chart borders. Follow the dataviz skill for anything beyond the existing charts.
-
-**Header**: navy bar, `Wordmark`, `NavLink`s with a 3px goal-red underline for the active
-section, then the rink strip (blue, red, blue lines). Don't add colours to the header.
+- **Header** (`layout.tsx`): `--header` bar, wordmark, `NavLink` pills (active pill is
+  `bg-white/12`), user avatar and sign out. No other colours in the header.
+- **League bar** (`app/leagues/[id]/layout.tsx`): crumb, league name, meta, status badge, and
+  `LeagueTabs`. Every league page gets it for free; don't add back-links to the league.
+- **Tabs** `.tabs` + `.tab`: segmented pills. Active via `aria-current="page"` (links) or
+  `aria-pressed` (filters). Use for sections and for one-of-many filters (position, view).
+- **Buttons** `.btn` (+ `.btn-primary`, `.btn-win`, `.btn-danger`, `.btn-ghost`, `.btn-sm`).
+  `ui.tsx` exports `btnCls`, `primaryBtnCls`, `dangerBtnCls`, `smallBtnCls`. One primary per view.
+- **Cards** `.panel` (`cardCls`), `.panel-blue` / `.panel-red` top rule, `.panel-hot` for yours,
+  `.card-head` for a titled header row.
+- **Matchup hero**: gradient card (`from-surface-2 to-surface-1`), status pill, both teams
+  with logos, `.score` 5xl–6xl with the trailing side in `--text-muted`, a points-share bar
+  (`--action` vs `--text-muted` on `--surface-3`), then a row of `.chip`s.
+- **Scoreboard rows**: logo, name, score per team; trailing score muted; footer line with
+  Final / LIVE / start date and a details link.
+- **Chips** `.chip` + `.stat-label` + `.chip-value`: small labelled numbers, like odds buttons.
+- **Live** `.live-pill` with `.live-dot` (pulses only when motion is allowed). Live game times in
+  lineups are `--live`, semibold. Show LIVE only while games in the period are in progress.
+- **Badges** `.badge` + `.badge-soft` / `.badge-action` / `.badge-win` / `.badge-warn` /
+  `.badge-live`; unit badges and starters in `Badges.tsx` (solid = certain, outlined = tentative).
+- **Stat tables** `.table-wrap` + `.stat-table`: sticky header, sticky first column, subtle
+  zebra, `th.sorted` in `--action`. Points columns can be Condensed bold; positive points `text-win`.
+- **Standings**: rank in Condensed, gold for 1st; W bold; streak green (W) or red (L); a 2px
+  `--action` line under the last playoff spot.
+- **Notices** `.notice` (+ `.notice-warn`) for confirmations and inline messages.
+- **Forms** `.ctl` (`inputCls`): `--surface-2` fill, action focus ring. Scoring inputs sit in
+  rows that light up with `--action-soft` when they score.
+- **Headshots** (`PlayerHeadshot`): round, `--surface-3` backdrop, initials fallback. Sizes 24,
+  30–40 in tables, 56 in cards, 96 in the player hero.
 
 ## Team colours
 
-`TEAM_COLORS` / `teamColor()` in `apps/web/src/lib/teamColors.ts` (fantasy teams have
-their own `accent`). Team colour is identity, not UI, so it stays at the edges:
-
-- Allowed: a 4–6px stripe (top or left edge of a hero), a background wash of at most 16%
-  via `color-mix(in srgb, <color> 16%, transparent)`, jersey numbers, the headshot team
-  dot, logo squares with white initials, chart series when comparing teams.
-- Not allowed: text colour for body copy, button or badge fills, table row backgrounds,
-  anything that must pass contrast on its own.
-- Dark clubs (TOR, WPG, CBJ, TBL, VAN, LAK, STL, BUF, NYR) vanish on dark surfaces. In
-  dark mode lift them: `color-mix(in srgb, <color> 60%, white)` for numbers and stripes.
-  Light clubs (SEA, UTA, VGK, BOS, PIT, NSH) need a dark text colour if text sits on them.
-- Always pair team colour with the logo or abbreviation; colour alone never identifies a team.
-
-## Dark mode
-
-Dark mode follows the OS (`prefers-color-scheme`) through the tokens in `globals.css`.
-
-- Use tokens (`var(--…)`) for every colour. A raw hex in a component breaks dark mode;
-  the exceptions are the navy scoreboard internals and white text on fixed fills.
-- Every new token gets a dark value in the same commit. Dark surfaces are deep navy
-  (`#0b1626` page, `#11203a` panels), never pure black or neutral grey.
-- In dark mode text accents get lighter (`--blue` `#7aa7ff`, `--red` `#ff5b6c`), but solid
-  badge fills (PP1, PK1) stay saturated so white text keeps its contrast.
-- NHL logos have `_light`/`_dark` variants; use `TeamLogo` from `Badges.tsx`, which swaps them.
-- Check both modes before calling UI done (toggle the OS appearance, or emulate
-  `prefers-color-scheme` in the browser).
+`teamColor()` in `lib/teamColors.ts` (fantasy teams use their manager's `accent`). Team colour is
+identity, not UI: stripes (4–6px), a wash of at most 16% (`color-mix`), jersey numbers, logo
+squares, chart series. Never text colour for copy, button or badge fills, or row backgrounds.
+Dark clubs (TOR, WPG, CBJ, TBL, VAN, LAK, STL, BUF, NYR) need lifting on dark surfaces
+(`color-mix(in srgb, <c> 60%, white)`). Always pair colour with a logo or abbreviation.
 
 ## Do
 
-- Start from the existing classes (`.panel`, `.stat-table`, `.page-title`, `.big-stat`,
-  `.ctl`, `.link`) and shared components (`Badges.tsx`, `Avatar.tsx`, `ui.tsx`).
-- Spend boldness in one place per page: the player hero's jersey number, the matchup
-  score, the standings leader. Keep the rest quiet.
-- Lead with the number people came for, sized like a scoreboard.
-- Give every abbreviation, badge and icon-only control a `title` or `aria-label`.
-- Keep visible focus (`:focus-visible` blue outline is global; don't remove it).
-- Design the empty and error states: say what's missing and the next action ("No
-  players on waivers. Drop someone to add a free agent.").
-- Make it work at 375px wide: tables scroll horizontally with the sticky player column,
-  stat grids drop to 3 columns, header nav scrolls.
+- Start from the shared classes and components; extend `globals.css` rather than repeating
+  long Tailwind strings.
+- Spend boldness in one place per page: the matchup score, the jersey number, the leader.
+- Make the number people came for the biggest thing on the screen.
+- Write empty states that say what's missing and what to do next.
+- Keep focus visible (global `:focus-visible` ring in `--action`).
+- Check 375px wide: tabs scroll sideways, heroes stack, tables scroll with the sticky column.
+- Check light and dark before calling UI done, and look at a screenshot.
 
 ## Don't
 
-- Don't use raw hex or Tailwind palette colours (`text-red-600`, `bg-blue-500`) in components.
-- Don't use `--series-1` for buttons or avatars in new code (chart colour, not brand).
-- Don't add drop shadows, glassmorphism, gradient buttons or gradient text.
-- Don't put cards inside cards, or give everything the same radius.
-- Don't use team colours as UI colours, or red/blue as decoration.
-- Don't add a caps eyebrow above headings, emoji in UI, or "→" on buttons.
-- Don't animate on load. Motion only answers an action (sort, expand, a pick landing in
-  the draft room), 150–200ms, and respects `prefers-reduced-motion`.
-- Don't introduce new fonts, icon sets or UI libraries without asking Mig.
-
-## Known inconsistencies (fix when you touch these files)
-
-- `components/ui.tsx`: `btnCls`/`primaryBtnCls` use 4px `rounded` and `--series-1`;
-  `cardCls` is `rounded-lg` with no surface. Move them to 10px buttons on `--blue` and
-  to the `.panel` style.
-- `components/Badges.tsx`: PP1/PK1/confirmed starter hard-code `#1d4ed8`/`#c21f33`; move
-  to tokens (`--pp-fill`, `--pk-fill`).
-- `components/ui.tsx` `FormError` uses `text-red-600`; use `--red`.
-- League pages (`app/leagues/**`) use `text-2xl font-semibold` headings instead of
-  `.page-title` / `.section-title`, and plain cards instead of `.panel`.
-- `Avatar.tsx` falls back to `--series-1` for accent-less users.
-
-Only restyle these as part of a task that already touches them, or when Mig asks.
+- No raw hex or Tailwind palette colours (`text-red-600`) in components; add a token instead.
+  Exceptions: white text on fixed fills, and `#03210f` ink on `.btn-win`.
+- No second accent colour, gradient buttons, gradient text, glassmorphism or card shadows.
+- No neon overload: green and red only where they mean win/loss or live.
+- No cards in cards, and not one radius for everything.
+- No caps eyebrows above headings, no emoji in UI chrome, no "→" bolted onto buttons
+  (arrows are fine as prev/next controls and "details →" links).
+- No load animations. Motion answers actions (150–200ms) and respects reduced motion;
+  the live dot pulse is the one ambient motion.
+- No new fonts, icon sets or UI libraries without asking Mig.
 
 ## Before you finish UI work
 
-1. Tokens only, both modes checked.
-2. Numbers tabular and right-aligned; abbreviations have titles.
-3. Radii follow the hierarchy; no new shadows.
-4. Works at 375px; focus visible; contrast at least 4.5:1 for text.
-5. Took a screenshot (light and dark) and looked at it.
+1. Tokens only; both modes checked.
+2. Numbers tabular and right-aligned; abbreviations titled.
+3. Shared classes used; one primary action.
+4. Works at 375px; focus visible; text contrast at least 4.5:1.
+5. Screenshot taken and looked at.
