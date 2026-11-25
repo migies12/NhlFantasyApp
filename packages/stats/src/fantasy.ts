@@ -54,7 +54,7 @@ export const SCORING_SECTIONS: { id: "skater" | "goalie"; label: string; descrip
 ];
 
 /** Stats the scoring list knows about but the app doesn't load yet, so they always score 0 for now. */
-export const NOT_TRACKED_YET: ReadonlySet<ScorableStat> = new Set<ScorableStat>(["ppa", "ppp", "shg", "shp", "gwg", "fow", "fol", "ixg"]);
+export const NOT_TRACKED_YET: ReadonlySet<ScorableStat> = new Set<ScorableStat>(["ixg"]);
 export type StatLine = Partial<Record<ScorableStat, number>>;
 export type ScoringRules = Partial<Record<ScorableStat, number>>;
 

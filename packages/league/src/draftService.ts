@@ -12,6 +12,8 @@ import {
   type DraftStatus, type NhlPosition,
 } from "./draft";
 import { LeagueError } from "./errors";
+import { addDaysIso } from "./schedule";
+import { writeSchedule } from "./seasonService";
 import { imageUrl } from "./profiles";
 import { can, type LeagueRole } from "./permissions";
 import { isoDay, scoringForDate } from "./scoring";
@@ -268,6 +270,15 @@ async function applyPick(
       await tx.update(fantasyTeams).set({ waiverPriority: i + 1 }).where(eq(fantasyTeams.id, teamId));
     }
     await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "draft.completed", payload: null });
+    // Build the head-to-head schedule straight away (week 1 starts tomorrow). If the NHL schedule
+    // isn't loaded, the commissioner can build it later from the schedule page.
+    try {
+      const res = await writeSchedule(tx, leagueId, addDaysIso(isoDay(now), 1));
+      await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "season.schedule_generated", payload: { automatic: true, ...res } });
+    } catch (e) {
+      if (!(e instanceof LeagueError)) throw e;
+      await tx.insert(leagueActivity).values({ leagueId, actorUserId: null, type: "season.schedule_pending", payload: { reason: e.message } });
+    }
   } else {
     await tx.update(drafts).set({ currentDeadline: deadlineFrom(now, draft.pickSeconds), updatedAt: now }).where(eq(drafts.id, draft.id));
   }
@@ -407,7 +418,8 @@ export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
   const { placed } = placePlayers(league.settings.roster, rows.map((r) => asPosition(r.position)));
   return {
     team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId, abbrev: team.abbrev, motto: team.motto, logoUrl: imageUrl(team.logoImageId) },
-    canEdit: team.managerUserId === userId ? can(role, "team.rename_own") : can(role, "team.rename_any"),
+    // Only a team's own manager may change it; nobody edits someone else's team.
+    canEdit: team.managerUserId === userId && can(role, "team.rename_own"),
     league: { id: league.id, name: league.name, status: league.status, roster: league.settings.roster, waiverDays: league.settings.waivers.periodDays },
     players: rows.map((r, i) => ({ ...r, slot: placed[i] ?? null })),
   };

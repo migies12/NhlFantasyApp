@@ -1,9 +1,10 @@
 import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
-import { getLeagueView, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
+import { championOf, getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
 import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
+import { StandingsTable } from "@/components/league/StandingsTable";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { btnCls, cardCls, primaryBtnCls } from "@/components/ui";
 import { seasonLabel } from "@/lib/db";
@@ -38,6 +39,11 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
     (await goalieSeasonTable(db, league.season)).map((r) => ({ ...r, line: goalieStatLine(r) })),
     rules,
   ).slice(0, 10);
+  const board = league.status === "active" || league.status === "complete" ? await getScoreboard(db, id, user.id) : null;
+  const standings = board?.week ? await getStandings(db, id, user.id) : null;
+  const championId = league.status === "complete" ? await championOf(db, id) : null;
+  const champion = championId ? teams.find((t) => t.id === championId) ?? null : null;
+  const myMatchup = board?.matchups.find((m) => m.home?.mine || m.away?.mine) ?? null;
   const commissioner = view.members.find((m) => m.role === "commissioner");
 
   return (
@@ -53,11 +59,40 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           <Link href={`/leagues/${id}/draft`} className={league.status === "drafting" ? primaryBtnCls : btnCls}>
             {league.status === "drafting" ? "Draft is live: join" : league.status === "setup" ? "Draft room" : "Draft results"}
           </Link>
+          <Link href={`/leagues/${id}/scoreboard`} className={btnCls}>Scoreboard</Link>
+          <Link href={`/leagues/${id}/standings`} className={btnCls}>Standings</Link>
+          <Link href={`/leagues/${id}/playoffs`} className={btnCls}>Playoffs</Link>
+          <Link href={`/leagues/${id}/schedule`} className={btnCls}>Schedule</Link>
           <Link href={`/leagues/${id}/players`} className={btnCls}>Players</Link>
           <Link href={`/leagues/${id}/waivers`} className={btnCls}>Waivers</Link>
           {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>Settings</Link>}
         </div>
       </header>
+
+      {champion && (
+        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--series-1)]`}>
+          <span className="text-2xl" aria-hidden>🏆</span>
+          <span className="font-display text-lg font-bold">{champion.name} won the league</span>
+        </Link>
+      )}
+      {myMatchup && board?.week && (
+        <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className={`${cardCls} flex flex-wrap items-center gap-4 hover:border-[var(--text-secondary)]`}>
+          <span className="text-sm font-semibold text-[var(--text-secondary)]">{board.week.kind === "playoff" ? "Playoffs, " : ""}Week {board.week.week}{board.week.final ? " · Final" : board.today < board.week.start ? " · Up next" : " · Live"}</span>
+          <span className="flex flex-1 items-center justify-center gap-4 font-display text-xl font-bold">
+            <span className="truncate">{myMatchup.home?.name}</span>
+            <span className="tabular-nums">{myMatchup.homePoints.toFixed(1)} – {myMatchup.awayPoints == null ? "–" : myMatchup.awayPoints.toFixed(1)}</span>
+            <span className="truncate">{myMatchup.away?.name ?? "Bye"}</span>
+          </span>
+          <span className="text-sm underline">Open matchup</span>
+        </Link>
+      )}
+
+      {standings && board?.week && (
+        <section>
+          <h2 className="mb-2 font-semibold">Standings</h2>
+          <StandingsTable leagueId={id} data={standings} />
+        </section>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className={cardCls}>

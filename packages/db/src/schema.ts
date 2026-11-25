@@ -143,6 +143,13 @@ export const playerGameStats = pgTable(
     pim: smallint("pim").notNull().default(0),
     hits: smallint("hits").notNull().default(0),
     ppg: smallint("ppg").notNull().default(0),
+    /** From play-by-play (scoringPlayStats), not the boxscore. */
+    ppa: smallint("ppa").notNull().default(0),
+    shg: smallint("shg").notNull().default(0),
+    sha: smallint("sha").notNull().default(0),
+    gwg: smallint("gwg").notNull().default(0),
+    fow: smallint("fow").notNull().default(0),
+    fol: smallint("fol").notNull().default(0),
     sog: smallint("sog").notNull().default(0),
     blocks: smallint("blocks").notNull().default(0),
     shifts: smallint("shifts").notNull().default(0),
@@ -523,3 +530,80 @@ export const userProfiles = pgTable("user_profiles", {
   accentColor: text("accent_color"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ------------------------------------------------------------------ *
+ * Head-to-head season: scoring weeks and matchups.                    *
+ * ------------------------------------------------------------------ */
+
+/** The league's scoring weeks (Monday to Sunday, thin NHL weeks folded in). */
+export const leagueWeeks = pgTable(
+  "league_weeks",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    week: integer("week").notNull(),
+    start: date("start").notNull(),
+    end: date("end").notNull(),
+    /** "regular" | "playoff" */
+    kind: text("kind").notNull(),
+    finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.leagueId, t.week] })],
+);
+
+/** One game between two fantasy teams in one scoring week. awayTeamId null = bye or vs the league median. */
+export const matchups = pgTable(
+  "matchups",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    week: integer("week").notNull(),
+    homeTeamId: text("home_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    awayTeamId: text("away_team_id").references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    /** "regular" | "playoff" | "consolation" */
+    kind: text("kind").notNull().default("regular"),
+    /** Playoff bracket position, e.g. "R1-1" (step 6). */
+    bracketSlot: text("bracket_slot"),
+    homePoints: real("home_points"),
+    awayPoints: real("away_points"),
+    /** null until final; a tie leaves it null with isTie = true */
+    winnerTeamId: text("winner_team_id"),
+    isTie: boolean("is_tie").notNull().default(false),
+    finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+  },
+  (t) => [index("matchups_league_week_idx").on(t.leagueId, t.week)],
+);
+
+/**
+ * Daily lineups. Rows exist only for days a manager saved; other days carry over from the
+ * latest saved day before them (see resolveLineup in @nhl/league).
+ */
+export const lineupEntries = pgTable(
+  "lineup_entries",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    /** RosterSlot: C, LW, RW, D, UTIL, G, BN or IR */
+    slot: text("slot").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.day, t.playerId] }), index("lineup_entries_team_day_idx").on(t.teamId, t.day)],
+);
+
+/**
+ * Read model: a fantasy team's points on one day (active slots only), with the per-player breakdown.
+ * Recomputed when that day's games are reprocessed; today and yesterday are always recomputed on read.
+ */
+export const teamDayPoints = pgTable(
+  "team_day_points",
+  {
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    points: real("points").notNull(),
+    /** [{ playerId, slot, points }] for every rostered player that day (bench included, not counted) */
+    breakdown: jsonb("breakdown").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.day] }), index("team_day_points_league_day_idx").on(t.leagueId, t.day)],
+);

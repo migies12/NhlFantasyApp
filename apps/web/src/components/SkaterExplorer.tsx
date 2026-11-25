@@ -1,6 +1,7 @@
 "use client";
 import type { UnitLabel } from "@nhl/db";
-import { fantasyPoints, type StatLine } from "@nhl/stats";
+import { skaterStatLine } from "@nhl/league/rules";
+import { fantasyPoints } from "@nhl/stats";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fmt, fmtPct, pct, per60, toi } from "@/lib/format";
@@ -20,6 +21,12 @@ export interface SkaterRow {
   plusMinus: number;
   pim: number;
   ppg: number;
+  ppa: number;
+  shg: number;
+  sha: number;
+  gwg: number;
+  fow: number;
+  fol: number;
   sog: number;
   hits: number;
   blocks: number;
@@ -69,6 +76,10 @@ const COLUMNS: Col[] = [
   count("points", "P", "Points", "Basic"),
   { key: "plusMinus", label: "+/-", title: "Plus/minus", group: "Basic", value: (r) => r.plusMinus, digits: 0 },
   count("ppg", "PPG", "Power-play goals", "Basic"),
+  { key: "ppp", label: "PPP", title: "Power-play points (goals + assists)", group: "Special teams", counting: true, value: (r, p60) => (p60 ? per60(r.ppg + r.ppa, r.toiSeconds) : r.ppg + r.ppa) },
+  count("ppa", "PPA", "Power-play assists", "Special teams"),
+  { key: "shp", label: "SHP", title: "Short-handed points (goals + assists)", group: "Special teams", counting: true, value: (r, p60) => (p60 ? per60(r.shg + r.sha, r.toiSeconds) : r.shg + r.sha) },
+  count("gwg", "GWG", "Game-winning goals", "Basic"),
   { key: "toiPerGp", label: "TOI/GP", title: "Average time on ice", group: "Basic", value: (r) => (r.gp ? r.toiSeconds / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
   { key: "ppToi", label: "PP TOI/GP", title: "Average power-play time on ice this season", group: "Special teams", value: (r) => (r.gp ? r.ppToi / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
   { key: "shToi", label: "PK TOI/GP", title: "Average short-handed time on ice this season", group: "Special teams", value: (r) => (r.gp ? r.shToi / r.gp : null), render: (v) => (v == null ? "–" : toi(v)) },
@@ -77,6 +88,8 @@ const COLUMNS: Col[] = [
   count("hits", "HIT", "Hits", "Peripherals"),
   count("blocks", "BLK", "Blocked shots", "Peripherals"),
   count("pim", "PIM", "Penalty minutes", "Peripherals"),
+  count("fow", "FOW", "Faceoffs won", "Peripherals"),
+  { key: "foPct", label: "FO%", title: "Faceoff win percentage", group: "Peripherals", value: (r) => (r.fow + r.fol ? (100 * r.fow) / (r.fow + r.fol) : null), digits: 1 },
   count("takeaways", "TK", "Takeaways", "Peripherals"),
   count("giveaways", "GV", "Giveaways", "Peripherals"),
   { key: "cfPct", label: "CF%", title: "5v5 Corsi for %: share of all shot attempts while on ice", group: "5v5 on-ice", value: (r) => pct(r.cf5v5, r.ca5v5), render: (v) => fmtPct(v) },
@@ -86,8 +99,8 @@ const COLUMNS: Col[] = [
   { key: "p60_5v5", label: "CF/60", title: "5v5 on-ice shot attempts for per 60 minutes", group: "5v5 on-ice", value: (r) => per60(r.cf5v5, r.toi5v5), digits: 1 },
 ];
 
-const DEFAULT_VISIBLE = ["gp", "goals", "assists", "points", "ppg", "toiPerGp", "ppToi", "sog", "hits", "blocks", "cfPct", "pdo", "fpts"];
-const VIEW_KEY = "rinklab.skaterView.v2";
+const DEFAULT_VISIBLE = ["gp", "goals", "assists", "points", "ppp", "toiPerGp", "ppToi", "sog", "hits", "blocks", "cfPct", "pdo", "fpts"];
+const VIEW_KEY = "rinklab.skaterView.v3";
 const GROUPS = ["Basic", "Peripherals", "Special teams", "5v5 on-ice", "Fantasy"] as const;
 const UNIT_FILTERS = ["PP1", "PP2", "PK1", "PK2"] as const;
 const ctl = "ctl";
@@ -122,8 +135,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all" }: { rows
     title: "Fantasy points with your scoring rules (edit on the Fantasy scoring page)",
     group: "Fantasy",
     value: (r) => {
-      const line: StatLine = { goals: r.goals, assists: r.assists, points: r.points, plusMinus: r.plusMinus, pim: r.pim, ppg: r.ppg, sog: r.sog, hits: r.hits, blocks: r.blocks, takeaways: r.takeaways, giveaways: r.giveaways, toiMinutes: r.toiSeconds / 60, cfOnIce5v5: r.cf5v5 };
-      return fantasyPoints(line, rules);
+      return fantasyPoints(skaterStatLine(r), rules);
     },
     digits: 1,
   };

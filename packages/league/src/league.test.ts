@@ -100,6 +100,7 @@ describe("league service (PGlite + real migrations)", () => {
     const theirs = view.teams.find((t) => !t.mine)!;
     await renameTeam(db, mine.id, "pal", "Pal's Posts");
     await expect(renameTeam(db, theirs.id, "pal", "lol")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(renameTeam(db, mine.id, "mig", "commish rename")).rejects.toMatchObject({ code: "forbidden" });
   });
 
   it("enforces the team cap and revocation", async () => {

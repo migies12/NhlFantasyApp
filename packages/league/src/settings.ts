@@ -23,6 +23,19 @@ export interface LeagueSettings {
   scoringType: "points";
   roster: RosterSlots;
   waivers: WaiverSettings;
+  h2h: H2HSettings;
+}
+
+/** Head-to-head season rules. Locked once the first scoring week starts. */
+export interface H2HSettings {
+  /** Teams in the playoff bracket: 0 (none), 2, 4, 6 or 8. */
+  playoffTeams: number;
+  /** Scoring weeks per playoff round: 1 or 2. */
+  weeksPerRound: number;
+  /** When false, a tied week goes to the team higher in the standings at the time. */
+  allowTies: boolean;
+  /** With an odd number of teams: one team sits out ("bye") or plays the league median ("median"). */
+  oddTeams: "bye" | "median";
 }
 
 export interface WaiverSettings {
@@ -40,7 +53,10 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   scoringType: "points",
   roster: { C: 2, LW: 2, RW: 2, D: 4, UTIL: 1, G: 2, BN: 4, IR: 1 },
   waivers: { type: "rolling", periodDays: 2 },
+  h2h: { playoffTeams: 4, weeksPerRound: 1, allowTies: true, oddTeams: "bye" },
 };
+
+export const PLAYOFF_TEAM_CHOICES = [0, 2, 4, 6, 8] as const;
 
 const int = (v: unknown, min: number, max: number, field: string): number => {
   const n = Number(v);
@@ -52,7 +68,14 @@ const int = (v: unknown, min: number, max: number, field: string): number => {
 
 /** Validates and normalizes untrusted input (a form, an API body) into full settings. */
 export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SETTINGS): LeagueSettings {
-  const raw = (input ?? {}) as Omit<Partial<LeagueSettings>, "waivers"> & { waivers?: Partial<WaiverSettings> };
+  const raw = (input ?? {}) as Omit<Partial<LeagueSettings>, "waivers" | "h2h"> & { waivers?: Partial<WaiverSettings>; h2h?: Partial<H2HSettings> };
+  const b = { ...DEFAULT_SETTINGS.h2h, ...base.h2h };
+  const h = raw.h2h ?? {};
+  const playoffTeams = h.playoffTeams === undefined ? b.playoffTeams : Number(h.playoffTeams);
+  if (!(PLAYOFF_TEAM_CHOICES as readonly number[]).includes(playoffTeams)) throw new LeagueError("invalid_input", "Playoff teams must be 0, 2, 4, 6 or 8.");
+  const bool = (v: unknown, d: boolean) => (v === undefined ? d : v === true || v === "true" || v === "on");
+  const oddTeams = h.oddTeams === undefined ? b.oddTeams : h.oddTeams;
+  if (oddTeams !== "bye" && oddTeams !== "median") throw new LeagueError("invalid_input", "Odd team counts use a bye or the league median.");
   const roster = { ...base.roster };
   for (const slot of Object.keys(ROSTER_SLOTS) as RosterSlot[]) {
     const v = raw.roster?.[slot];
@@ -69,6 +92,12 @@ export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SET
     waivers: {
       type: "rolling",
       periodDays: raw.waivers?.periodDays === undefined ? base.waivers.periodDays : int(raw.waivers.periodDays, 0, 7, "Waiver period (days)"),
+    },
+    h2h: {
+      playoffTeams,
+      weeksPerRound: h.weeksPerRound === undefined ? b.weeksPerRound : int(h.weeksPerRound, 1, 2, "Weeks per playoff round"),
+      allowTies: bool(h.allowTies, b.allowTies),
+      oddTeams,
     },
   };
 }
