@@ -22,6 +22,13 @@
       "when": 1795618811142,
       "tag": "0002_odd_khan",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795619836989,
+      "tag": "0003_stale_moondragon",
+      "breakpoints": true
     }
   ]
 }

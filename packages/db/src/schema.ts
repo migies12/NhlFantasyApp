@@ -12,7 +12,9 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * Layered schema:
@@ -364,4 +366,72 @@ export const gameStarters = pgTable(
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.teamId] })],
+);
+
+/* ------------------------------------------------------------------ *
+ * Drafts and rosters. Rules live in @nhl/league (draft.ts).           *
+ * ------------------------------------------------------------------ */
+
+/** One draft per league. Picks are generated when it starts. */
+export const drafts = pgTable("drafts", {
+  id: text("id").primaryKey(),
+  leagueId: text("league_id").notNull().unique().references(() => leagues.id, { onDelete: "cascade" }),
+  /** "snake" (auction later) */
+  type: text("type").notNull().default("snake"),
+  /** scheduled → in_progress ⇄ paused → complete */
+  status: text("status").notNull().default("scheduled"),
+  rounds: integer("rounds").notNull(),
+  /** Pick clock in seconds; null = no clock (slow draft). */
+  pickSeconds: integer("pick_seconds"),
+  /** Fantasy team ids in first-round order. */
+  draftOrder: jsonb("draft_order").notNull(),
+  currentDeadline: timestamp("current_deadline", { withTimezone: true }),
+  pausedRemainingMs: integer("paused_remaining_ms"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Every pick slot exists from the start; teamId is the current owner so picks can be traded. */
+export const draftPicks = pgTable(
+  "draft_picks",
+  {
+    draftId: text("draft_id").notNull().references(() => drafts.id, { onDelete: "cascade" }),
+    overall: integer("overall").notNull(),
+    round: integer("round").notNull(),
+    pickInRound: integer("pick_in_round").notNull(),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    originalTeamId: text("original_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").references(() => players.id),
+    madeBy: text("made_by").references(() => users.id, { onDelete: "set null" }),
+    auto: boolean("auto").notNull().default(false),
+    madeAt: timestamp("made_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.draftId, t.overall] }),
+    uniqueIndex("draft_picks_player_uq").on(t.draftId, t.playerId),
+  ],
+);
+
+/**
+ * Which NHL player is on which fantasy team. Rows are never deleted: releasing a player sets releasedAt,
+ * so roster history (and trades/waivers later) stay auditable. A player is on at most one team per league.
+ */
+export const rosterEntries = pgTable(
+  "roster_entries",
+  {
+    id: serial("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    teamId: text("team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    /** "draft" | "waiver" | "free_agent" | "trade" */
+    acquiredVia: text("acquired_via").notNull(),
+    acquiredAt: timestamp("acquired_at", { withTimezone: true }).notNull().defaultNow(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("roster_entries_team_idx").on(t.teamId),
+    uniqueIndex("roster_entries_active_player_uq").on(t.leagueId, t.playerId).where(sql`${t.releasedAt} is null`),
+  ],
 );

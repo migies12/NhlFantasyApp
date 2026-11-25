@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
 import { RenameTeam } from "@/components/league/RenameTeam";
-import { btnCls, cardCls } from "@/components/ui";
+import { btnCls, cardCls, primaryBtnCls } from "@/components/ui";
 import { seasonLabel } from "@/lib/db";
 import { skaterLine } from "@/lib/fantasy";
 import { requireDb } from "@/lib/leagues";
@@ -45,7 +45,12 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             {seasonLabel(league.season)} · {teams.length}/{league.settings.maxTeams} teams · Commissioner: {commissioner?.name ?? "–"}
           </p>
         </div>
-        {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>League settings &amp; scoring</Link>}
+        <div className="flex gap-2">
+          <Link href={`/leagues/${id}/draft`} className={league.status === "drafting" ? primaryBtnCls : btnCls}>
+            {league.status === "drafting" ? "Draft is live: join" : league.status === "setup" ? "Draft room" : "Draft results"}
+          </Link>
+          {permissions.editSettings && <Link href={`/leagues/${id}/settings`} className={btnCls}>League settings &amp; scoring</Link>}
+        </div>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -56,7 +61,8 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
               <li key={t.id} className="flex items-baseline gap-3">
                 <span className="num w-5 text-[var(--text-secondary)]">{i + 1}</span>
                 <span className="flex-1">
-                  {t.mine ? <RenameTeam leagueId={id} teamId={t.id} name={t.name} /> : t.name}
+                  {t.mine ? <RenameTeam leagueId={id} teamId={t.id} name={t.name} /> : <Link href={`/leagues/${id}/teams/${t.id}`} className="hover:underline">{t.name}</Link>}
+                  {t.mine && <Link href={`/leagues/${id}/teams/${t.id}`} className="ml-2 text-xs text-[var(--text-secondary)] underline">roster</Link>}
                   <span className="block text-xs text-[var(--text-secondary)]">{t.managerName ?? "No manager"}{t.mine ? " (you)" : ""}</span>
                 </span>
               </li>

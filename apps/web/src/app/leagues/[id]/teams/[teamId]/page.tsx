@@ -1,0 +1,61 @@
+import { isLeagueError, ROSTER_SLOTS, teamRoster, type RosterSlot } from "@nhl/league";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cardCls } from "@/components/ui";
+import { requireDb } from "@/lib/leagues";
+import { requireUser } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+const VIA: Record<string, string> = { draft: "Draft", waiver: "Waivers", free_agent: "Free agent", trade: "Trade" };
+
+export default async function TeamPage({ params }: { params: Promise<{ id: string; teamId: string }> }) {
+  const { id, teamId } = await params;
+  const user = await requireUser(`/leagues/${id}/teams/${teamId}`);
+  const r = await teamRoster(requireDb(), teamId, user.id).catch((e) => {
+    if (isLeagueError(e) && e.code === "not_found") notFound();
+    throw e;
+  });
+  if (r.team.leagueId !== id) notFound();
+  const slots = (Object.keys(ROSTER_SLOTS) as RosterSlot[]).filter((s) => s !== "IR");
+  const rows = slots.flatMap((slot) => {
+    const inSlot = r.players.filter((p) => p.slot === slot);
+    return Array.from({ length: r.league.roster[slot] }, (_, i) => ({ slot, player: inSlot[i] ?? null }));
+  });
+  return (
+    <div className="max-w-3xl space-y-4">
+      <div>
+        <Link href={`/leagues/${id}`} className="text-sm text-[var(--text-secondary)] hover:underline">← {r.league.name}</Link>
+        <h1 className="text-2xl font-semibold tracking-tight">{r.team.name}</h1>
+      </div>
+      <section className={cardCls}>
+        {r.players.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No players yet. Rosters fill during the draft.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-[var(--text-secondary)]">
+              <tr><th className="py-1 font-normal">Slot</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="font-normal">Acquired</th></tr>
+            </thead>
+            <tbody>
+              {rows.map(({ slot, player }, i) => (
+                <tr key={i} className="border-t border-[var(--grid)]">
+                  <td className="py-1.5 text-[var(--text-secondary)]">{slot}</td>
+                  {player ? (
+                    <>
+                      <td><Link href={`/players/${player.playerId}`} className="hover:underline">{player.name}</Link></td>
+                      <td>{player.position}</td>
+                      <td>{player.team ?? "–"}</td>
+                      <td className="text-[var(--text-secondary)]">{VIA[player.acquiredVia] ?? player.acquiredVia}</td>
+                    </>
+                  ) : (
+                    <td colSpan={4} className="text-[var(--text-secondary)]">Empty</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

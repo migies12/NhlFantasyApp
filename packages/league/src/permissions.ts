@@ -6,7 +6,8 @@ export type LeagueAction =
   | "league.edit_scoring"
   | "league.manage_invites"
   | "team.rename_own"
-  | "team.rename_any";
+  | "team.rename_any"
+  | "draft.manage";
 
 const GRANTS: Record<LeagueRole, ReadonlySet<LeagueAction>> = {
   commissioner: new Set<LeagueAction>([
@@ -16,6 +17,7 @@ const GRANTS: Record<LeagueRole, ReadonlySet<LeagueAction>> = {
     "league.manage_invites",
     "team.rename_own",
     "team.rename_any",
+    "draft.manage",
   ]),
   member: new Set<LeagueAction>(["league.view", "team.rename_own"]),
 };
