@@ -129,11 +129,12 @@ export async function startActivePlayers(db: AnyDb, teamId: string, userId: stri
   const { league, own } = await teamContext(db, teamId, userId);
   if (!own) throw new LeagueError("forbidden", "You can only set your own lineup.");
   if (day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
+  const ppg = new Map((await rankedPlayerPool(db, league.id, now)).map((p) => [p.playerId, p.fptsPerGame]));
   return db.transaction(async (tx) => {
     const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now);
     const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
     const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
-    const next = startActive(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked);
+    const next = startActive(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0);
     validateLineup(roster as LineupPlayer[], next, league.settings.roster);
     await writeDay(tx, league.id, teamId, day, next);
     return next;
