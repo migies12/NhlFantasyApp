@@ -1,0 +1,92 @@
+import type {
+  BoxscoreResponse,
+  PlayByPlayResponse,
+  RosterResponse,
+  ScheduleResponse,
+  SeasonId,
+  ShiftChartResponse,
+  StandingsResponse,
+} from "./types";
+
+export const WEB_API = "https://api-web.nhle.com/v1";
+export const STATS_API = "https://api.nhle.com/stats/rest/en";
+
+export interface NhlClientOptions {
+  /** Minimum ms between requests. The API has no published limit; be polite. */
+  minIntervalMs?: number;
+  maxRetries?: number;
+  fetchImpl?: typeof fetch;
+  userAgent?: string;
+}
+
+export class NhlApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly url: string,
+  ) {
+    super(message);
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Small typed client for the NHL web + stats APIs.
+ * Rate-limits itself and retries 429/5xx with backoff.
+ */
+export class NhlClient {
+  private lastRequest = 0;
+  private readonly minIntervalMs: number;
+  private readonly maxRetries: number;
+  private readonly fetchImpl: typeof fetch;
+  private readonly userAgent: string;
+
+  constructor(opts: NhlClientOptions = {}) {
+    this.minIntervalMs = opts.minIntervalMs ?? 250;
+    this.maxRetries = opts.maxRetries ?? 3;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.userAgent = opts.userAgent ?? "nhl-stats-personal/0.1";
+  }
+
+  async get<T>(url: string): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      const wait = this.lastRequest + this.minIntervalMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      this.lastRequest = Date.now();
+
+      const res = await this.fetchImpl(url, { headers: { "user-agent": this.userAgent } });
+      if (res.ok) return (await res.json()) as T;
+
+      const retryable = res.status === 429 || res.status >= 500;
+      if (!retryable || attempt >= this.maxRetries) {
+        throw new NhlApiError(`NHL API ${res.status} for ${url}`, res.status, url);
+      }
+      await sleep(500 * 2 ** attempt);
+    }
+  }
+
+  schedule(date: string) {
+    return this.get<ScheduleResponse>(`${WEB_API}/schedule/${date}`);
+  }
+  standings(date: string | "now" = "now") {
+    return this.get<StandingsResponse>(`${WEB_API}/standings/${date}`);
+  }
+  roster(teamAbbrev: string, season: SeasonId | "current" = "current") {
+    return this.get<RosterResponse>(`${WEB_API}/roster/${teamAbbrev}/${season}`);
+  }
+  teamSeasonSchedule(teamAbbrev: string, season: SeasonId) {
+    return this.get<{ games: ScheduleResponse["gameWeek"][number]["games"] }>(
+      `${WEB_API}/club-schedule-season/${teamAbbrev}/${season}`,
+    );
+  }
+  boxscore(gameId: number) {
+    return this.get<BoxscoreResponse>(`${WEB_API}/gamecenter/${gameId}/boxscore`);
+  }
+  playByPlay(gameId: number) {
+    return this.get<PlayByPlayResponse>(`${WEB_API}/gamecenter/${gameId}/play-by-play`);
+  }
+  shifts(gameId: number) {
+    return this.get<ShiftChartResponse>(`${STATS_API}/shiftcharts?cayenneExp=gameId=${gameId}`);
+  }
+}

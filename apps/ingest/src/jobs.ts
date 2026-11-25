@@ -1,0 +1,312 @@
+import {
+  clockToSeconds,
+  type BoxscoreGoalie,
+  type BoxscoreSkater,
+  type NhlClient,
+  type PlayByPlayResponse,
+  type ScheduleGame,
+} from "@nhl/api";
+import { events, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teams } from "@nhl/db";
+import { normalizePlayByPlay, onIceShotCounts, toiByStrength, type Shift } from "@nhl/stats";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
+
+const FINAL_STATES = new Set(["FINAL", "OFF"]);
+const name = (t: { commonName?: { default: string }; placeName?: { default: string }; abbrev: string }) =>
+  [t.placeName?.default, t.commonName?.default].filter(Boolean).join(" ") || t.abbrev;
+
+async function saveRaw(db: AnyDb, source: string, url: string, body: unknown, gameId?: number) {
+  await db.insert(rawApiResponses).values({ source, url, body, gameId });
+}
+
+/** Insert in chunks to stay under Postgres' parameter limit. */
+async function insertChunked<T>(rows: T[], size: number, fn: (chunk: T[]) => Promise<unknown>) {
+  for (let i = 0; i < rows.length; i += size) await fn(rows.slice(i, i + size));
+}
+
+export async function upsertScheduleGames(db: AnyDb, list: ScheduleGame[]) {
+  for (const g of list) {
+    for (const t of [g.homeTeam, g.awayTeam]) {
+      await db
+        .insert(teams)
+        .values({ id: t.id, abbrev: t.abbrev, name: name(t), logoUrl: t.logo })
+        .onConflictDoUpdate({ target: teams.id, set: { abbrev: t.abbrev, logoUrl: t.logo } });
+    }
+    await db
+      .insert(games)
+      .values({
+        id: g.id,
+        season: g.season,
+        gameType: g.gameType,
+        gameDate: g.gameDate ?? g.startTimeUTC.slice(0, 10),
+        startTimeUtc: new Date(g.startTimeUTC),
+        state: g.gameState,
+        homeTeamId: g.homeTeam.id,
+        awayTeamId: g.awayTeam.id,
+        homeScore: g.homeTeam.score,
+        awayScore: g.awayTeam.score,
+      })
+      .onConflictDoUpdate({
+        target: games.id,
+        set: { state: g.gameState, homeScore: g.homeTeam.score, awayScore: g.awayTeam.score },
+      });
+  }
+}
+
+/** Pull the schedule week by week between two dates (inclusive). */
+export async function syncSchedule(db: AnyDb, api: NhlClient, from: string, to: string) {
+  let cursor: string | undefined = from;
+  let count = 0;
+  while (cursor && cursor <= to) {
+    const res = await api.schedule(cursor);
+    const days = res.gameWeek.filter((d) => d.date >= from && d.date <= to);
+    const list = days.flatMap((d) => d.games.map((g) => ({ ...g, gameDate: d.date })));
+    await upsertScheduleGames(db, list);
+    count += list.length;
+    const last = res.gameWeek.at(-1)?.date;
+    cursor = res.nextStartDate ?? (last ? addDays(last, 1) : undefined);
+  }
+  return count;
+}
+
+export async function syncStandings(db: AnyDb, api: NhlClient) {
+  const res = await api.standings("now");
+  for (const s of res.standings) {
+    await db
+      .update(teams)
+      .set({ name: s.teamName.default, conference: s.conferenceName, division: s.divisionName, logoUrl: s.teamLogo })
+      .where(eq(teams.abbrev, s.teamAbbrev.default));
+  }
+}
+
+export async function syncRosters(db: AnyDb, api: NhlClient) {
+  const all = await db.select({ id: teams.id, abbrev: teams.abbrev }).from(teams);
+  for (const t of all) {
+    let roster;
+    try {
+      roster = await api.roster(t.abbrev, "current");
+    } catch {
+      continue; // defunct franchises etc.
+    }
+    for (const p of [...roster.forwards, ...roster.defensemen, ...roster.goalies]) {
+      const row = {
+        id: p.id,
+        firstName: p.firstName.default,
+        lastName: p.lastName.default,
+        position: p.positionCode,
+        shootsCatches: p.shootsCatches,
+        birthDate: p.birthDate,
+        birthCountry: p.birthCountry,
+        heightIn: p.heightInInches,
+        weightLb: p.weightInPounds,
+        sweaterNumber: p.sweaterNumber,
+        currentTeamId: t.id,
+        headshotUrl: p.headshot,
+      };
+      await db
+        .insert(players)
+        .values(row)
+        .onConflictDoUpdate({ target: players.id, set: { ...row, updatedAt: new Date() } });
+    }
+  }
+}
+
+/** Make sure everyone in the game exists in players (call-ups, traded/retired players). */
+async function ensurePlayers(db: AnyDb, pbp: PlayByPlayResponse) {
+  for (const r of pbp.rosterSpots ?? []) {
+    await db
+      .insert(players)
+      .values({
+        id: r.playerId,
+        firstName: r.firstName.default,
+        lastName: r.lastName.default,
+        position: r.positionCode,
+        sweaterNumber: r.sweaterNumber,
+        currentTeamId: r.teamId,
+      })
+      .onConflictDoNothing();
+  }
+}
+
+function skaterRow(gameId: number, teamId: number, s: BoxscoreSkater) {
+  return {
+    gameId,
+    playerId: s.playerId,
+    teamId,
+    position: s.position,
+    goals: s.goals ?? 0,
+    assists: s.assists ?? 0,
+    points: s.points ?? 0,
+    plusMinus: s.plusMinus ?? 0,
+    pim: s.pim ?? 0,
+    hits: s.hits ?? 0,
+    ppg: s.powerPlayGoals ?? 0,
+    sog: s.sog ?? 0,
+    blocks: s.blockedShots ?? 0,
+    shifts: s.shifts ?? 0,
+    giveaways: s.giveaways ?? 0,
+    takeaways: s.takeaways ?? 0,
+    toiSeconds: clockToSeconds(s.toi),
+    faceoffPct: s.faceoffWinningPctg ?? null,
+  };
+}
+
+function goalieRow(gameId: number, teamId: number, g: BoxscoreGoalie) {
+  const [saves, shots] = (g.saveShotsAgainst ?? "").split("/").map(Number);
+  return {
+    gameId,
+    playerId: g.playerId,
+    teamId,
+    position: "G",
+    toiSeconds: clockToSeconds(g.toi),
+    shotsAgainst: g.shotsAgainst ?? (Number.isFinite(shots) ? shots : null),
+    saves: g.saves ?? (Number.isFinite(saves) ? saves : null),
+    goalsAgainst: g.goalsAgainst ?? null,
+    decision: g.decision ?? null,
+    started: g.starter ?? null,
+  };
+}
+
+/**
+ * Fetch boxscore, play-by-play and shifts for one finished game, store them,
+ * and compute derived on-ice stats. Idempotent: re-running replaces the game's rows.
+ */
+export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
+  const [box, pbp, shiftRes] = await Promise.all([api.boxscore(gameId), api.playByPlay(gameId), api.shifts(gameId)]);
+  await saveRaw(db, "nhl-web", `boxscore/${gameId}`, box, gameId);
+  await saveRaw(db, "nhl-web", `play-by-play/${gameId}`, pbp, gameId);
+  await saveRaw(db, "nhl-stats", `shiftcharts/${gameId}`, shiftRes, gameId);
+
+  await upsertScheduleGames(db, [
+    { id: pbp.id, season: pbp.season, gameType: pbp.gameType, gameDate: pbp.gameDate, startTimeUTC: `${pbp.gameDate}T00:00:00Z`, gameState: pbp.gameState, homeTeam: box.homeTeam, awayTeam: box.awayTeam },
+  ]);
+  await ensurePlayers(db, pbp);
+
+  const evs = normalizePlayByPlay(pbp);
+  const sh: Shift[] = shiftRes.data
+    .filter((r) => r.typeCode === 517)
+    .map((r) => ({
+      gameId,
+      playerId: r.playerId,
+      teamId: r.teamId,
+      start: (r.period - 1) * 1200 + clockToSeconds(r.startTime),
+      end: (r.period - 1) * 1200 + clockToSeconds(r.endTime),
+    }));
+  const goalieIds = new Set(
+    (pbp.rosterSpots ?? []).filter((r) => r.positionCode === "G").map((r) => r.playerId),
+  );
+
+  const homeId = pbp.homeTeam.id;
+  const awayId = pbp.awayTeam.id;
+  const statRows = box.playerByGameStats
+    ? [
+        ...[...box.playerByGameStats.homeTeam.forwards, ...box.playerByGameStats.homeTeam.defense].map((s) => skaterRow(gameId, homeId, s)),
+        ...[...box.playerByGameStats.awayTeam.forwards, ...box.playerByGameStats.awayTeam.defense].map((s) => skaterRow(gameId, awayId, s)),
+        ...box.playerByGameStats.homeTeam.goalies.map((g) => goalieRow(gameId, homeId, g)),
+        ...box.playerByGameStats.awayTeam.goalies.map((g) => goalieRow(gameId, awayId, g)),
+      ]
+    : [];
+
+  // Derived on-ice stats, merged with TOI per strength.
+  const onIce = new Map<string, typeof playerGameOnIce.$inferInsert>();
+  for (const t of toiByStrength(sh, homeId, awayId, goalieIds)) {
+    if (goalieIds.has(t.playerId)) continue;
+    onIce.set(`${t.playerId}|${t.strength}`, { gameId, playerId: t.playerId, teamId: t.teamId, strength: t.strength, toiSeconds: t.seconds });
+  }
+  for (const c of onIceShotCounts(evs, sh, goalieIds)) {
+    const key = `${c.playerId}|${c.strength}`;
+    const prev = onIce.get(key) ?? { gameId, playerId: c.playerId, teamId: c.teamId, strength: c.strength, toiSeconds: 0 };
+    onIce.set(key, { ...prev, cf: c.cf, ca: c.ca, ff: c.ff, fa: c.fa, sf: c.sf, sa: c.sa, gf: c.gf, ga: c.ga });
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(events).where(eq(events.gameId, gameId));
+    await tx.delete(shifts).where(eq(shifts.gameId, gameId));
+    await tx.delete(playerGameStats).where(eq(playerGameStats.gameId, gameId));
+    await tx.delete(playerGameOnIce).where(eq(playerGameOnIce.gameId, gameId));
+
+    await insertChunked(evs, 500, (c) =>
+      tx.insert(events).values(
+        c.map((e) => ({
+          gameId,
+          eventId: e.eventId,
+          period: e.period,
+          t: e.t,
+          type: e.type,
+          rawType: e.rawType,
+          teamId: e.teamId,
+          homeSkaters: e.situation?.homeSkaters,
+          awaySkaters: e.situation?.awaySkaters,
+          homeGoalie: e.situation?.homeGoalie,
+          awayGoalie: e.situation?.awayGoalie,
+          x: e.x,
+          y: e.y,
+          shotDistance: e.shotDistance,
+          shotAngle: e.shotAngle,
+          shotType: e.shotType,
+          playerId: e.playerId,
+          secondaryPlayerIds: e.secondaryPlayerIds,
+          goalieId: e.goalieId,
+        })),
+      ),
+    );
+    await insertChunked(sh, 1000, (c) => tx.insert(shifts).values(c).onConflictDoNothing());
+    await insertChunked(statRows, 500, (c) => tx.insert(playerGameStats).values(c));
+    await insertChunked([...onIce.values()], 500, (c) => tx.insert(playerGameOnIce).values(c));
+    await tx
+      .update(games)
+      .set({ processedAt: new Date(), state: pbp.gameState, homeScore: box.homeTeam.score, awayScore: box.awayTeam.score })
+      .where(eq(games.id, gameId));
+  });
+
+  return { events: evs.length, shifts: sh.length, players: statRows.length };
+}
+
+/** Process every finished game that hasn't been processed yet. */
+export async function processPendingGames(db: AnyDb, api: NhlClient, season?: number, log = console.log) {
+  const pending = await db
+    .select({ id: games.id })
+    .from(games)
+    .where(
+      and(
+        isNull(games.processedAt),
+        inArray(games.state, [...FINAL_STATES]),
+        season ? eq(games.season, season) : sql`true`,
+      ),
+    )
+    .orderBy(games.gameDate);
+  let ok = 0;
+  const failed: { gameId: number; error: string }[] = [];
+  for (const { id } of pending) {
+    try {
+      const r = await processGame(db, api, id);
+      ok++;
+      log(`game ${id}: ${r.events} events, ${r.shifts} shifts, ${r.players} player lines`);
+    } catch (e) {
+      failed.push({ gameId: id, error: String(e) });
+      log(`game ${id} failed: ${String(e)}`);
+    }
+  }
+  return { ok, failed };
+}
+
+export async function recordRun<T>(db: AnyDb, job: string, fn: () => Promise<T>): Promise<T> {
+  const [run] = await db.insert(ingestRuns).values({ job }).returning({ id: ingestRuns.id });
+  try {
+    const result = await fn();
+    await db.update(ingestRuns).set({ finishedAt: new Date(), ok: true, detail: result as object }).where(eq(ingestRuns.id, run!.id));
+    return result;
+  } catch (e) {
+    await db.update(ingestRuns).set({ finishedAt: new Date(), ok: false, detail: { error: String(e) } }).where(eq(ingestRuns.id, run!.id));
+    throw e;
+  }
+}
+
+export function addDays(date: string, days: number) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
