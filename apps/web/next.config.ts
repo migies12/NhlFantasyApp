@@ -1,4 +1,13 @@
+import path from "node:path";
 import type { NextConfig } from "next";
+
+// Next.js only reads .env files from apps/web, but the repo keeps one .env at the root
+// (shared with the ingest jobs). Load it here; variables already set (e.g. on Vercel) win.
+try {
+  process.loadEnvFile(path.resolve(process.cwd(), "../../.env"));
+} catch {
+  // no root .env: fine in hosted environments
+}
 
 const config: NextConfig = {
   // Internal workspace packages ship TypeScript source.
