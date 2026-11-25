@@ -131,8 +131,8 @@ export async function submitClaim(db: AnyDb, leagueId: string, userId: string, p
 export async function cancelClaim(db: AnyDb, claimId: string, userId: string) {
   const [c] = await db.select().from(waiverClaims).where(eq(waiverClaims.id, claimId));
   if (!c) throw new LeagueError("not_found", "Claim not found.");
-  const { team, role } = await myTeam(db, c.leagueId, userId);
-  if (c.teamId !== team?.id && !can(role, "league.edit_settings")) throw new LeagueError("forbidden", "That isn't your claim.");
+  const { team } = await myTeam(db, c.leagueId, userId);
+  if (c.teamId !== team?.id) throw new LeagueError("forbidden", "That isn't your claim.");
   if (c.status !== "pending") throw new LeagueError("invalid_input", "That claim was already processed.");
   await db.update(waiverClaims).set({ status: "cancelled", processedAt: new Date() }).where(eq(waiverClaims.id, claimId));
 }

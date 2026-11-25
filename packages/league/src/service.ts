@@ -206,7 +206,7 @@ export async function renameTeam(db: AnyDb, teamId: string, userId: string, newN
   if (!team) throw new LeagueError("not_found", "Team not found.");
   const role = await authorize(db, team.leagueId, userId, "league.view");
   const own = team.managerUserId === userId;
-  if (!(own ? can(role, "team.rename_own") : can(role, "team.rename_any"))) {
+  if (!own || !can(role, "team.rename_own")) {
     throw new LeagueError("forbidden", "You can only rename your own team.");
   }
   const name = parseName(newName, "Team name");

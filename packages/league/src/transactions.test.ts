@@ -96,6 +96,7 @@ describe("free agents and waivers (PGlite)", () => {
     await submitClaim(db, leagueId, "pal", migMine[0]!, palMine[0]!, now);
     await dropPlayer(db, leagueId, "pal", palMine[0]!, now); // Pal drops the planned drop player early, so Pal has room, but the claim names a player no longer there
     const { id } = await submitClaim(db, leagueId, "mig", palMine[0]!, null, now);
+    await expect(cancelClaim(db, id, "pal")).rejects.toMatchObject({ code: "forbidden" }); // only the claiming team
     await cancelClaim(db, id, "mig");
     await processWaivers(db, leagueId, new Date(now.getTime() + 2 * DAY + 1000));
     const claims = (await waiverOverview(db, leagueId, "pal", new Date(now.getTime() + 3 * DAY))).claims;

@@ -105,7 +105,7 @@ async function teamForEdit(db: AnyDb, teamId: string, userId: string) {
   const [m] = await db.select({ role: leagueMembers.role }).from(leagueMembers).where(and(eq(leagueMembers.leagueId, team.leagueId), eq(leagueMembers.userId, userId)));
   if (!m) throw new LeagueError("not_found", "Team not found.");
   const own = team.managerUserId === userId;
-  if (!(own ? can(m.role as LeagueRole, "team.rename_own") : can(m.role as LeagueRole, "team.rename_any"))) {
+  if (!own || !can(m.role as LeagueRole, "team.rename_own")) {
     throw new LeagueError("forbidden", "You can only change your own team.");
   }
   return team;

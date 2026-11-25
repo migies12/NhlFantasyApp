@@ -69,9 +69,11 @@ describe("profile service (PGlite)", () => {
     await updateTeamBranding(db, mine.id, "pal", { name: "Pal Pylons", abbrev: "PYL", motto: "Five-hole or bust" });
     await setTeamLogo(db, mine.id, "pal", "image/png", PNG);
     await expect(updateTeamBranding(db, theirs.id, "pal", { name: "lol" })).rejects.toMatchObject({ code: "forbidden" });
-    await updateTeamBranding(db, mine.id, "mig", { name: "Commish edit" }); // commissioner may
+    // Not even the commissioner may change someone else's team.
+    await expect(updateTeamBranding(db, mine.id, "mig", { name: "Commish edit" })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(setTeamLogo(db, mine.id, "mig", "image/png", PNG)).rejects.toMatchObject({ code: "forbidden" });
     const after = (await getLeagueView(db, leagueId, "mig")).teams.find((t) => t.id === mine.id)!;
-    expect(after).toMatchObject({ name: "Commish edit", abbrev: null });
+    expect(after).toMatchObject({ name: "Pal Pylons", abbrev: "PYL" });
     expect(after.logoUrl).toMatch(/^\/api\/images\//);
     expect(after.manager?.name).toBe("Pal");
   });

@@ -407,7 +407,8 @@ export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
   const { placed } = placePlayers(league.settings.roster, rows.map((r) => asPosition(r.position)));
   return {
     team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId, abbrev: team.abbrev, motto: team.motto, logoUrl: imageUrl(team.logoImageId) },
-    canEdit: team.managerUserId === userId ? can(role, "team.rename_own") : can(role, "team.rename_any"),
+    // Only a team's own manager may change it; nobody edits someone else's team.
+    canEdit: team.managerUserId === userId && can(role, "team.rename_own"),
     league: { id: league.id, name: league.name, status: league.status, roster: league.settings.roster, waiverDays: league.settings.waivers.periodDays },
     players: rows.map((r, i) => ({ ...r, slot: placed[i] ?? null })),
   };
