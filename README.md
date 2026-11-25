@@ -1,19 +1,26 @@
 # Rink Lab (working name)
 
-A personal NHL stats explorer that will grow into a fully customizable fantasy hockey app.
-Milestone 1: deeper player, team and league stats than ESPN or Yahoo show, plus fantasy points under any scoring rules you set.
+A personal NHL stats explorer and fantasy hockey app: the features of ESPN or Yahoo fantasy, deeper stats than
+they show, and league rules you can customize. Today it has a stats explorer, accounts, leagues with invites,
+custom scoring, a snake draft room, free agents and waivers.
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js web app: skater explorer, player pages, team pages, fantasy scoring editor |
+| `apps/web` | Next.js web app: skater and goalie explorer, player and team pages, leagues, draft room, waivers, profiles |
 | `apps/ingest` | Command-line jobs that pull NHL data into Postgres (run nightly) |
 | `packages/nhl-api` | Typed client for the NHL web and stats APIs, with rate limiting and retries |
 | `packages/stats` | Pure stats engine: strength states, Corsi/Fenwick, TOI by situation, shot geometry, fantasy scoring |
 | `packages/db` | Postgres schema (Drizzle), migrations and shared queries |
+| `packages/league` | Fantasy rules and use cases: leagues, scoring, drafts, rosters, waivers, profiles |
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit and how to add features.
+More docs:
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit and how to add features
+- [docs/ROADMAP.md](docs/ROADMAP.md): what's built, what's missing and what's next
+- [docs/OPERATIONS.md](docs/OPERATIONS.md): data refresh, the live server and deploys
+- [CLAUDE.md](CLAUDE.md): conventions for coding agents (and humans)
 
 ## Run it locally (Mac)
 
@@ -21,7 +28,7 @@ You need Node 22+, pnpm (`npm i -g pnpm`) and Docker Desktop (or any Postgres).
 
 ```bash
 pnpm install
-cp .env.example .env
+cp .env.example .env          # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 docker compose up -d          # local Postgres on port 5432
 pnpm db:migrate               # create tables
 pnpm ingest season            # backfill the current season (takes a while: ~3 requests per game)
