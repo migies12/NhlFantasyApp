@@ -7,6 +7,7 @@ import { SkaterExplorer } from "@/components/SkaterExplorer";
 import { UnitsPanel } from "@/components/UnitsPanel";
 import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
 import { skaterRows } from "@/lib/skaters";
+import { teamColor } from "@/lib/teamColors";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +25,15 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   ]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
-        {team.logoUrl && <img src={team.logoUrl} alt="" className="h-14 w-14" />}
+      <div
+        className="relative flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl border border-[var(--grid)] bg-[var(--surface-1)] p-5"
+        style={{ backgroundImage: `linear-gradient(100deg, color-mix(in srgb, ${teamColor(team.abbrev)} 16%, transparent), transparent 55%)` }}
+      >
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ background: teamColor(team.abbrev) }} />
+        {team.logoUrl && <img src={team.logoUrl} alt="" className="h-20 w-20 drop-shadow-sm" />}
         <div className="mr-auto">
-          <h1 className="text-2xl font-semibold tracking-tight">{team.name}</h1>
-          <p className="text-sm text-[var(--text-secondary)]">{[team.conference, team.division].filter(Boolean).join(" · ")} · {seasonLabel(season)}</p>
+          <p className="font-display text-lg font-semibold text-[var(--text-secondary)]">{team.division ? `${team.division} Division` : team.conference} {seasonLabel(season)}</p>
+          <h1 className="page-title">{team.name}</h1>
         </div>
         <DailyFaceoffLink teamName={team.name} />
       </div>
@@ -37,7 +42,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         <GoaliePanel data={goalies} />
       </div>
       <section>
-        <h2 className="mb-2 font-semibold">Skaters</h2>
+        <h2 className="section-title mb-3">Skaters</h2>
         <SkaterExplorer rows={rows} />
       </section>
     </div>

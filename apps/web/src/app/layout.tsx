@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { SignOutButton } from "@/components/UserMenu";
+import { Wordmark } from "@/components/Wordmark";
 import { getUser } from "@/lib/session";
 import "./globals.css";
+
+const body = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body", display: "swap" });
+const display = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-display-face", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Rink Lab · NHL stats explorer",
@@ -12,29 +18,32 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
   return (
-    <html lang="en">
+    <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body className="min-h-screen antialiased">
-        <header className="border-b border-[var(--grid)]">
-          <nav className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 text-sm">
-            <Link href="/" className="font-semibold tracking-tight">Rink Lab</Link>
-            <Link href="/" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Skaters</Link>
-            <Link href="/teams" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Teams</Link>
-            <Link href="/fantasy" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Fantasy scoring</Link>
-            <Link href="/leagues" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Leagues</Link>
-            <span className="ml-auto flex items-center gap-4">
+        <header className="sticky top-0 z-30 bg-[var(--navy)] shadow-sm">
+          <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 px-4">
+            <Wordmark />
+            <span className="flex items-center gap-5 overflow-x-auto">
+              <NavLink href="/">Skaters</NavLink>
+              <NavLink href="/teams">Teams</NavLink>
+              <NavLink href="/fantasy">Fantasy scoring</NavLink>
+              <NavLink href="/leagues">Leagues</NavLink>
+            </span>
+            <span className="ml-auto flex items-center gap-4 text-sm text-white/80 [&_button]:text-white/80 [&_button:hover]:text-white">
               {user ? (
                 <>
-                  <span className="text-[var(--text-secondary)]">{user.name}</span>
+                  <span>{user.name}</span>
                   <SignOutButton />
                 </>
               ) : (
-                <Link href="/sign-in" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Sign in</Link>
+                <Link href="/sign-in" className="rounded-md border border-white/25 px-3 py-1.5 text-white hover:border-white/60">Sign in</Link>
               )}
             </span>
           </nav>
+          <div className="rink-strip" aria-hidden="true" />
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
-        <footer className="mx-auto max-w-7xl px-4 py-6 text-xs text-[var(--text-secondary)]">
+        <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
+        <footer className="mx-auto max-w-7xl border-t border-[var(--grid)] px-4 py-6 text-xs text-[var(--text-secondary)]">
           Data: NHL (unofficial API). Expected-goals data, when added, from MoneyPuck.com. Personal, non-commercial use.
         </footer>
       </body>

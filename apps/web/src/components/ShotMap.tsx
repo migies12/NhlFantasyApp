@@ -25,21 +25,28 @@ export function ShotMap({ shots }: { shots: Shot[] }) {
       </div>
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-xl" role="img" aria-label="Shot map" onMouseLeave={() => setHover(null)}>
-          <path d={`M0,0 H${W - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W},${28 * S} V${H - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W - 28 * S},${H} H0 Z`} fill="none" stroke="var(--grid)" strokeWidth={2} />
-          <line x1={px(25)} x2={px(25)} y1={0} y2={H} stroke="#257de0" strokeOpacity={0.35} strokeWidth={3} />
-          <line x1={px(89)} x2={px(89)} y1={py(42.5)} y2={py(-42.5)} stroke="#ec4647" strokeOpacity={0.35} strokeWidth={2} />
-          <circle cx={px(69)} cy={py(22)} r={15 * S} fill="none" stroke="var(--grid)" />
-          <circle cx={px(69)} cy={py(-22)} r={15 * S} fill="none" stroke="var(--grid)" />
-          <rect x={px(89)} y={py(3)} width={3 * S} height={6 * S} fill="none" stroke="var(--text-secondary)" />
+          {/* Offensive half of the rink: centre red line at x=0, blue line at 25 ft, goal line at 89 ft. */}
+          <path d={`M0,0 H${W - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W},${28 * S} V${H - 28 * S} A${28 * S},${28 * S} 0 0 1 ${W - 28 * S},${H} H0 Z`} fill="var(--ice)" stroke="var(--ice-line)" strokeWidth={3} />
+          <rect x={0} y={0} width={S} height={H} fill="var(--rink-red)" fillOpacity={0.55} />
+          <rect x={px(25) - S / 2} y={0} width={S} height={H} fill="var(--rink-blue)" fillOpacity={0.6} />
+          <line x1={px(89)} x2={px(89)} y1={py(42.5) + 4 * S} y2={py(-42.5) - 4 * S} stroke="var(--rink-red)" strokeOpacity={0.7} strokeWidth={2} />
+          <circle cx={px(69)} cy={py(22)} r={15 * S} fill="none" stroke="var(--rink-red)" strokeOpacity={0.45} strokeWidth={2} />
+          <circle cx={px(69)} cy={py(-22)} r={15 * S} fill="none" stroke="var(--rink-red)" strokeOpacity={0.45} strokeWidth={2} />
+          <circle cx={px(69)} cy={py(22)} r={4} fill="var(--rink-red)" fillOpacity={0.6} />
+          <circle cx={px(69)} cy={py(-22)} r={4} fill="var(--rink-red)" fillOpacity={0.6} />
+          <circle cx={px(20)} cy={py(22)} r={4} fill="var(--rink-red)" fillOpacity={0.6} />
+          <circle cx={px(20)} cy={py(-22)} r={4} fill="var(--rink-red)" fillOpacity={0.6} />
+          <path d={`M${px(89)},${py(4)} A${6 * S},${6 * S} 0 0 0 ${px(89)},${py(-4)} Z`} fill="var(--rink-blue)" fillOpacity={0.18} stroke="var(--rink-red)" strokeOpacity={0.6} />
+          <rect x={px(89)} y={py(3)} width={3 * S} height={6 * S} fill="none" stroke="var(--text-secondary)" strokeWidth={2} />
           {norm.map((s, i) => (
             <circle key={i} cx={px(s.x)} cy={py(s.y)} r={s.type === "goal" ? 7 : 5}
               fill={s.type === "goal" ? "var(--series-2)" : "var(--series-1)"} fillOpacity={s.type === "goal" ? 1 : 0.55}
-              stroke="var(--surface-1)" strokeWidth={2}
+              stroke="var(--ice)" strokeWidth={2}
               onMouseEnter={() => setHover(i)} />
           ))}
         </svg>
         {h && (
-          <div className="pointer-events-none absolute rounded border border-[var(--grid)] bg-[var(--surface-1)] px-2 py-1 text-xs shadow"
+          <div className="pointer-events-none absolute rounded-md border border-[var(--grid)] bg-[var(--surface-1)] px-2 py-1 text-xs shadow-md"
             style={{ left: `${(px(h.x) / W) * 100}%`, top: `${(py(h.y) / H) * 100}%`, transform: "translate(-50%, -120%)" }}>
             <div className="font-medium">{h.type === "goal" ? "Goal" : h.type === "missed-shot" ? "Missed" : "Shot on goal"}</div>
             <div className="num">{h.shotDistance != null ? `${h.shotDistance} ft` : ""} {h.shotType ?? ""}</div>

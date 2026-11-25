@@ -88,7 +88,7 @@ const DEFAULT_VISIBLE = ["gp", "goals", "assists", "points", "ppg", "toiPerGp", 
 const VIEW_KEY = "rinklab.skaterView.v2";
 const GROUPS = ["Basic", "Peripherals", "Special teams", "5v5 on-ice", "Fantasy"] as const;
 const UNIT_FILTERS = ["PP1", "PP2", "PK1", "PK2"] as const;
-const ctl = "rounded-md border border-[var(--grid)] bg-transparent px-2 py-1";
+const ctl = "ctl";
 
 export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
   const [rules] = useScoringRules();
@@ -146,7 +146,7 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+      <div className="mb-3 flex flex-wrap items-center gap-2.5 text-sm">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className={ctl} />
         <select value={pos} onChange={(e) => setPos(e.target.value)} className={ctl}>
           <option value="all">All skaters</option>
@@ -166,37 +166,38 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           <option value="all">Any unit</option>
           {UNIT_FILTERS.map((u) => <option key={u}>{u}</option>)}
         </select>
-        <label className="flex items-center gap-1">Min GP
+        <label className="flex items-center gap-1.5 px-1 text-[var(--text-secondary)]">Min GP
           <input type="number" min={0} value={minGp} onChange={(e) => setMinGp(Number(e.target.value))} className={`w-16 ${ctl}`} />
         </label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={p60} onChange={(e) => setP60(e.target.checked)} /> Per 60 min</label>
-        <button onClick={() => setShowCols((s) => !s)} className={`${ctl} hover:border-[var(--text-secondary)]`}>Columns</button>
+        <label className="flex items-center gap-1.5 px-1"><input type="checkbox" className="accent-[var(--blue)]" checked={p60} onChange={(e) => setP60(e.target.checked)} /> Per 60 min</label>
+        <button onClick={() => setShowCols((s) => !s)} aria-expanded={showCols} className={ctl}>Columns</button>
         <span className="ml-auto text-[var(--text-secondary)]">{shown.length} players</span>
       </div>
       {showCols && (
-        <div className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-[var(--grid)] p-3 text-sm sm:grid-cols-5">
+        <div className="panel mb-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
           {GROUPS.map((g) => (
             <div key={g}>
-              <p className="mb-1 font-medium">{g}</p>
+              <p className="mb-1 font-semibold">{g}</p>
               {allCols.filter((c) => c.group === g).map((c) => (
                 <label key={c.key} className="flex items-center gap-1" title={c.title}>
-                  <input type="checkbox" checked={visible.includes(c.key)} onChange={() => toggleCol(c.key)} /> {c.label}
+                  <input type="checkbox" className="accent-[var(--blue)]" checked={visible.includes(c.key)} onChange={() => toggleCol(c.key)} /> {c.label}
                 </label>
               ))}
             </div>
           ))}
         </div>
       )}
-      <div className="max-h-[75vh] overflow-auto rounded-md border border-[var(--grid)]">
-        <table className="num w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[var(--surface-1)] shadow-[0_1px_0_var(--grid)]">
-            <tr className="text-left text-xs uppercase tracking-wide text-[var(--text-secondary)]">
-              <th className="sticky left-0 z-20 bg-[var(--surface-1)] py-2 pl-3 pr-3 font-medium">Player</th>
-              <th className="pr-3 font-medium">Pos</th>
-              <th className="pr-3 font-medium">Team</th>
-              <th className="pr-3 font-medium" title={UNIT_HELP}>Units</th>
+      <div className="table-wrap max-h-[75vh]">
+        <table className="stat-table">
+          <thead>
+            <tr>
+              <th className="sticky-col">Player</th>
+              <th>Pos</th>
+              <th>Team</th>
+              <th title={UNIT_HELP}>Units</th>
               {cols.map((c) => (
-                <th key={c.key} title={c.title} className={`cursor-pointer select-none whitespace-nowrap pr-3 text-right font-medium hover:text-[var(--text-primary)] ${sort.key === c.key ? "text-[var(--text-primary)]" : ""}`} onClick={() => onSort(c.key)}>
+                <th key={c.key} title={c.title} aria-sort={sort.key === c.key ? (sort.dir === -1 ? "descending" : "ascending") : undefined}
+                  className={`r cursor-pointer select-none hover:text-[var(--text-primary)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}
@@ -204,15 +205,15 @@ export function SkaterExplorer({ rows }: { rows: SkaterRow[] }) {
           </thead>
           <tbody>
             {shown.slice(0, 500).map((r) => (
-              <tr key={r.playerId} className="group border-t border-[var(--grid)]/60 even:bg-black/[0.02] hover:bg-black/5 dark:even:bg-white/[0.03] dark:hover:bg-white/5">
-                <td className="sticky left-0 whitespace-nowrap bg-[var(--surface-1)] py-1.5 pl-3 pr-3 group-hover:bg-transparent"><Link href={`/players/${r.playerId}`} className="font-medium hover:underline">{r.name}</Link></td>
-                <td className="pr-3"><PositionBadge pos={r.position} /></td>
-                <td className="whitespace-nowrap pr-3">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={18} />{r.team}</Link> : "–"}</td>
-                <td className="whitespace-nowrap pr-3"><UnitBadges labels={r.units} /></td>
+              <tr key={r.playerId}>
+                <td className="sticky-col whitespace-nowrap"><Link href={`/players/${r.playerId}`} className="font-semibold hover:text-[var(--blue)] hover:underline">{r.name}</Link></td>
+                <td><PositionBadge pos={r.position} /></td>
+                <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={20} />{r.team}</Link> : "–"}</td>
+                <td className="whitespace-nowrap"><UnitBadges labels={r.units} /></td>
                 {cols.map((c) => {
                   const v = c.value(r, p60);
                   const d = c.counting && p60 ? 2 : (c.digits ?? 0);
-                  return <td key={c.key} className={`pr-3 text-right ${sort.key === c.key ? "font-semibold" : ""}`}>{c.render ? c.render(v, r) : fmt(v, d)}</td>;
+                  return <td key={c.key} className={`r ${sort.key === c.key ? "sorted" : ""}`}>{c.render ? c.render(v, r) : fmt(v, d)}</td>;
                 })}
               </tr>
             ))}

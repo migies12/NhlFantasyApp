@@ -1,10 +1,11 @@
 import type { GoalieOutlook, UnitLabel } from "@nhl/db";
 
+// Power play wears blue-line blue, penalty kill wears goal-line red; unit 1 solid, unit 2 outlined.
 const UNIT_STYLE: Record<UnitLabel, string> = {
-  PP1: "bg-emerald-600 text-white",
-  PP2: "bg-emerald-600/15 text-emerald-700 ring-1 ring-inset ring-emerald-600/40 dark:text-emerald-300",
-  PK1: "bg-sky-600 text-white",
-  PK2: "bg-sky-600/15 text-sky-700 ring-1 ring-inset ring-sky-600/40 dark:text-sky-300",
+  PP1: "bg-[#1d4ed8] text-white",
+  PP2: "text-[var(--blue)] ring-[1.5px] ring-inset ring-[var(--blue)]",
+  PK1: "bg-[#c21f33] text-white",
+  PK2: "text-[var(--red)] ring-[1.5px] ring-inset ring-[var(--red)]",
 };
 
 export const UNIT_HELP =
@@ -12,7 +13,7 @@ export const UNIT_HELP =
 
 export function UnitBadge({ label, title }: { label: UnitLabel; title?: string }) {
   return (
-    <span title={title ?? UNIT_HELP} className={`inline-block rounded px-1.5 py-px text-[11px] font-semibold leading-4 tracking-wide ${UNIT_STYLE[label]}`}>
+    <span title={title ?? UNIT_HELP} className={`inline-block rounded-[5px] px-1.5 py-px font-display text-[12px] font-bold leading-4 tracking-wide ${UNIT_STYLE[label]}`}>
       {label}
     </span>
   );
@@ -28,19 +29,19 @@ export function UnitBadges({ labels }: { labels: UnitLabel[] }) {
 }
 
 const STARTER: Record<GoalieOutlook["status"], { text: string; cls: string; help: string }> = {
-  "confirmed-starter": { text: "Confirmed starter", cls: "bg-emerald-600 text-white", help: "The NHL lists this goalie as the starter for the game in progress." },
-  "confirmed-backup": { text: "Backup", cls: "bg-black/10 dark:bg-white/10", help: "The NHL lists the other goalie as the starter." },
-  "projected-starter": { text: "Projected starter", cls: "bg-amber-500/20 text-amber-800 ring-1 ring-inset ring-amber-500/50 dark:text-amber-200", help: "Not announced yet. Projected from who started most of the last 5 games (ties go to whoever started the last game). Confirmed once the game starts." },
-  backup: { text: "Backup", cls: "bg-black/10 dark:bg-white/10", help: "Projected backup from recent starts." },
+  "confirmed-starter": { text: "Confirmed starter", cls: "bg-[#c21f33] text-white", help: "The NHL lists this goalie as the starter for the game in progress." },
+  "confirmed-backup": { text: "Backup", cls: "bg-[var(--surface-2)] text-[var(--text-secondary)]", help: "The NHL lists the other goalie as the starter." },
+  "projected-starter": { text: "Projected starter", cls: "border border-dashed border-[var(--text-secondary)] text-[var(--text-primary)]", help: "Not announced yet. Projected from who started most of the last 5 games (ties go to whoever started the last game). Confirmed once the game starts." },
+  backup: { text: "Backup", cls: "bg-[var(--surface-2)] text-[var(--text-secondary)]", help: "Projected backup from recent starts." },
 };
 
 export function StarterBadge({ status }: { status: GoalieOutlook["status"] }) {
   const s = STARTER[status];
-  return <span title={s.help} className={`inline-block rounded px-1.5 py-px text-[11px] font-semibold leading-4 ${s.cls}`}>{s.text}</span>;
+  return <span title={s.help} className={`inline-block whitespace-nowrap rounded-[5px] px-1.5 py-px text-[12px] font-semibold leading-4 ${s.cls}`}>{s.text}</span>;
 }
 
 export function PositionBadge({ pos }: { pos: string }) {
-  return <span className="inline-block w-6 rounded bg-black/5 text-center text-[11px] font-medium leading-5 text-[var(--text-secondary)] dark:bg-white/10">{pos}</span>;
+  return <span className="inline-block w-6 rounded-[5px] bg-[var(--surface-2)] text-center font-display text-[12px] font-semibold leading-5 text-[var(--text-secondary)]">{pos}</span>;
 }
 
 export function TeamLogo({ src, size = 20 }: { src?: string | null; size?: number }) {

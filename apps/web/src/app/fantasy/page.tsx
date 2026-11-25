@@ -12,22 +12,22 @@ export default function FantasyScoringPage() {
   };
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">Fantasy scoring</h1>
-      <p className="mb-4 text-sm text-[var(--text-secondary)]">
+      <h1 className="page-title">Fantasy scoring</h1>
+      <p className="lede mb-6 mt-2 text-sm">
         Set a point value for any stat, including ones the big apps don&apos;t offer. The FPTS column on the Skaters page updates right away. Saved in this browser.
       </p>
-      <div className="mb-4 flex gap-2 text-sm">
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
         {Object.entries(PRESETS).map(([k, p]) => (
-          <button key={k} onClick={() => setRules(p.rules)} className="rounded border border-[var(--grid)] px-2 py-1">Load: {p.label}</button>
+          <button key={k} onClick={() => setRules(p.rules)} className="ctl">Load {p.label.toLowerCase()}</button>
         ))}
-        <button onClick={() => setRules({})} className="rounded border border-[var(--grid)] px-2 py-1">Clear</button>
+        <button onClick={() => setRules({})} className="ctl">Clear all</button>
       </div>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+      <div className="panel panel-blue grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2">
         {(Object.entries(SCORABLE_STATS) as [ScorableStat, string][]).map(([k, label]) => (
           <label key={k} className="flex items-center justify-between gap-3 text-sm">
             <span>{label}</span>
             <input type="number" step="0.05" value={rules[k] ?? ""} placeholder="0" onChange={(e) => set(k, e.target.value)}
-              className="num w-24 rounded border border-[var(--grid)] bg-transparent px-2 py-1 text-right" />
+              className="ctl num w-24 text-right" />
           </label>
         ))}
       </div>

@@ -10,9 +10,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const db = getDb();
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Skaters <span className="text-[var(--text-secondary)]">{seasonLabel(season)}</span></h1>
-      <p className="mb-4 mt-1 max-w-3xl text-sm text-[var(--text-secondary)]">
-        Counting stats, power-play and penalty-kill units, 5v5 shot share (CF%), PDO and fantasy points under your own scoring. Click a header to sort; hover it for a definition.
+      <p className="mb-1 font-display text-lg font-semibold text-[var(--text-secondary)]">{seasonLabel(season)} regular season</p>
+      <h1 className="page-title">Skaters</h1>
+      <p className="lede mb-6 mt-2 text-sm">
+        Counting stats, power-play and penalty-kill units, 5-on-5 shot share and fantasy points under your own scoring. Click a column to sort it; hover a column name for its definition.
       </p>
       {db ? <SkaterExplorer rows={await skaterRows(db, season)} /> : <SetupNotice />}
     </div>
