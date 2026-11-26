@@ -69,3 +69,20 @@ Vercel for the web app and Neon for Postgres. Set `DATABASE_URL`, `BETTER_AUTH_S
 in Vercel, add `DATABASE_URL` as a GitHub Actions secret for the nightly ingest, and add scheduled jobs for
 game-day refreshes and waiver processing. Images are stored in Postgres today; move them to object storage
 (for example Vercel Blob or S3) if they grow.
+
+## Sandbox (dev mode with fake leagues)
+
+A separate database, `nhl_sandbox`, holds a copy of the real NHL data plus fake managers and leagues at every
+stage (open spots, draft day, mid-draft, mid-season, playoffs, season over), so features can be tested alone.
+
+```bash
+pnpm sandbox reset    # recreate nhl_sandbox: migrations, copy NHL data from DATABASE_URL (read only), seed
+pnpm sandbox seed     # replace only the fake accounts and leagues
+pnpm sandbox stats    # re-copy the NHL data (after an ingest), then re-seed
+pnpm sandbox:dev      # web app on http://localhost:3003 against nhl_sandbox
+```
+
+In sandbox mode a bar under the header lets you act as any fake manager, and `/sandbox` has "Act as" buttons and
+draft helpers. It is on only when `RINK_LAB_SANDBOX=1`, the build is not production and the database name ends in
+`_sandbox` (`packages/sandbox/src/config.ts`), so the live site never shows it. The CLI refuses any target database
+not named `*_sandbox`. Fake accounts use emails ending `@sandbox.test`.
