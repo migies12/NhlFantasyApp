@@ -7,6 +7,7 @@ import { fmt, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
 import { useRouter } from "next/navigation";
 import { PlayerHeadshot, POSITION_OPTIONS, TeamLogo } from "./Badges";
+import { GameCell, type PlayingMap } from "./SkaterExplorer";
 
 export interface GoalieRow {
   playerId: number;
@@ -14,6 +15,8 @@ export interface GoalieRow {
   team: string | null;
   teamLogo: string | null;
   headshotUrl?: string | null;
+  /** False for past-season players we have no page for. */
+  known?: boolean;
   gp: number;
   gs: number;
   wins: number;
@@ -49,7 +52,13 @@ const COLUMNS: Col[] = [
 const ctl = "ctl";
 
 /** skatersHref: base URL of the skater table; picking a skater position goes there with ?pos=. */
-export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skatersHref?: string }) {
+export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds }: {
+  rows: GoalieRow[];
+  skatersHref?: string;
+  filters?: React.ReactNode;
+  playing?: PlayingMap | null;
+  onlyIds?: number[];
+}) {
   const router = useRouter();
   const [rules] = useScoringRules();
   const [q, setQ] = useState("");
@@ -61,19 +70,22 @@ export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skate
     ...COLUMNS,
     { key: "fpts", label: "FPTS", title: "Fantasy points with your scoring rules (edit on the Fantasy scoring page)", value: (r) => fantasyPoints(goalieStatLine(r), rules), digits: 1 },
   ];
-  const teams = useMemo(() => [...new Set(rows.map((r) => r.team).filter(Boolean))].sort() as string[], [rows]);
+  const teams = useMemo(() => [...new Set(rows.flatMap((r) => r.team?.split(", ") ?? []))].sort(), [rows]);
   const shown = useMemo(() => {
     const col = cols.find((c) => c.key === sort.key);
     const needle = q.trim().toLowerCase();
+    const only = onlyIds ? new Set(onlyIds) : null;
     return rows
-      .filter((r) => team === "all" || r.team === team)
+      .filter((r) => !only || only.has(r.playerId))
+      .filter((r) => !playing || (r.team != null && playing[r.team] != null))
+      .filter((r) => team === "all" || (r.team?.split(", ").includes(team) ?? false))
       .filter((r) => r.gp >= minGp)
       .filter((r) => !needle || r.name.toLowerCase().includes(needle))
       .map((r) => ({ r, v: col?.value(r) ?? null }))
       .sort((a, b) => ((a.v ?? -Infinity) - (b.v ?? -Infinity)) * sort.dir)
       .map((x) => x.r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, team, minGp, sort, rules]);
+  }, [rows, q, team, minGp, sort, rules, playing, onlyIds]);
 
   // Lower is better for these, so the first click sorts ascending.
   const ASC_FIRST = new Set(["gaa", "goalsAgainst", "losses", "otl"]);
@@ -82,13 +94,14 @@ export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skate
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2.5 text-sm">
+        {filters}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search goalie" className={ctl} />
         {skatersHref && (
           <select value="G" onChange={(e) => router.push(`${skatersHref}${skatersHref.includes("?") ? "&" : "?"}pos=${e.target.value}`)} className={ctl} aria-label="Position">
             {POSITION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
-        {teams.length > 1 && (
+        {teams.length > 1 && !onlyIds && (
           <select value={team} onChange={(e) => setTeam(e.target.value)} className={ctl}>
             <option value="all">All teams</option>
             {teams.map((t) => <option key={t}>{t}</option>)}
@@ -105,6 +118,7 @@ export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skate
             <tr>
               <th className="sticky-col">Goalie</th>
               <th>Team</th>
+              {playing && <th>Game</th>}
               {cols.map((c) => (
                 <th key={c.key} title={c.title} aria-sort={sort.key === c.key ? (sort.dir === -1 ? "descending" : "ascending") : undefined}
                   className={`r cursor-pointer select-none hover:text-[var(--text-primary)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
@@ -117,12 +131,20 @@ export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skate
             {shown.map((r) => (
               <tr key={r.playerId}>
                 <td className="sticky-col whitespace-nowrap">
-                  <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
-                    <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
-                    <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
-                  </Link>
+                  {r.known === false ? (
+                    <span className="flex items-center gap-3" title="No player page: not on an NHL roster since we started tracking">
+                      <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
+                      <span className="font-semibold">{r.name}</span>
+                    </span>
+                  ) : (
+                    <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
+                      <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
+                      <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                    </Link>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={28} />{r.team}</Link> : "–"}</td>
+                {playing && <td className="whitespace-nowrap">{r.team && playing[r.team] ? <GameCell g={playing[r.team]!} /> : "–"}</td>}
                 {cols.map((c) => {
                   const v = c.value(r);
                   return <td key={c.key} className={`r ${sort.key === c.key ? "sorted" : ""}`}>{c.render ? c.render(v) : fmt(v, c.digits ?? 0)}</td>;
@@ -132,6 +154,9 @@ export function GoalieExplorer({ rows, skatersHref }: { rows: GoalieRow[]; skate
           </tbody>
         </table>
       </div>
+      {shown.length === 0 && (
+        <p className="notice mt-3 text-sm">{playing && Object.keys(playing).length === 0 ? "No NHL games that day. Pick another day." : "No goalies match these filters."}</p>
+      )}
     </div>
   );
 }
