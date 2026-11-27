@@ -31,6 +31,8 @@ pnpm ingest units             # recompute PP1/PP2/PK1/PK2 from recent games
 pnpm ingest rosters           # rosters and player bios
 pnpm ingest season 20252026   # backfill a season
 pnpm ingest game 2026020100   # reprocess one game
+pnpm ingest totals            # season totals for every player, 2010-11 to now (career tabs, past seasons on the Players page)
+pnpm ingest totals 20262027   # just one season (re-run now and then to refresh this season's line)
 ```
 
 Refresh is manual for now (`pnpm ingest today`). A macOS LaunchAgent can run it every 30 minutes

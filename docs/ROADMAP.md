@@ -11,7 +11,9 @@ Last updated: 2026-11-26 (Built and Known gaps refreshed).
 - NHL API ingest: full season schedule, standings, rosters, play-by-play, shifts (with the HTML shift-report fallback), boxscores
 - Every scoring stat except expected goals: including power-play and short-handed points, game-winning goals and faceoffs won and lost
 - Skater explorer and goalie explorer with on-ice shot attempts and TOI by strength state, filterable by PP1/PP2 unit
-- Player pages (headshots, rolling charts, shot maps) and team pages
+- Player pages with Overview, Stats (NHL career by season, regular season and playoffs), Game log and Shot map tabs; team pages
+- Season totals for every player since 2010-11 from the NHL stats API (`player_season_totals`), for past seasons and careers
+- Players page stat windows (this season, last 30/15/7 days, past seasons), totals / per game / per 60, and a "plays on" day filter
 - Power-play and penalty-kill units (PP1/PP2/PK1/PK2) inferred from recent games
 - Confirmed and projected starting goalies, DailyFaceoff links
 
@@ -22,6 +24,7 @@ Last updated: 2026-11-26 (Built and Known gaps refreshed).
 - Configurable roster slots (C, LW, RW, D, UTIL, G, BN, IR) and team counts (2 to 20)
 - Snake draft room: draft order, pick clock with autopick, pause and resume, commissioner picks
 - Free agents, drops and rolling waivers with claims and waiver priority
+- A My team tab in every league, with a Player stats view (same stat windows, league scoring) next to the lineup
 - Daily lineups with per-game locks, Start Active Players, and Auto-set week (best lineup for each remaining day)
 - Head-to-head seasons: Monday-to-Sunday scoring weeks, round-robin schedule, ties, bye or league median for odd team counts
 - Team points per day from active slots only, using that day's scoring version; live matchup page and weekly scoreboard
@@ -86,19 +89,20 @@ Items marked done keep their numbers so earlier references still work.
 ### User experience improvements (Mig's suggestions, 2026-11-26)
 What Mig likes and wants kept: the kinds of stats already shown, and the PP1/PP2 filter on the Players page.
 
-18. **Player page tabs.** Replace the one long scrolling page with tabs, like the fantasy apps: Overview,
+18. **Done: player page tabs.** Replace the one long scrolling page with tabs, like the fantasy apps: Overview,
     Stats (one row per season, like the NHL site), Game log, and more as needed. Keep every current stat.
     MoneyPuck's site is a good source of ideas for more stats to show (using their data still needs their permission).
-19. **More Players filters.** Pick the stat window: past seasons, season average, last 30 days, last 15 days.
-    Show who is available on a chosen day. Later, switch between available players only and every player in the league.
+19. **Done except league-wide availability: more Players filters.** Pick the stat window: past seasons, season average, last 30 days, last 15 days.
+    Show who is available on a chosen day. Later, switch between available players only and every player in the league
+    (the league's own Players page already does; the main Players page doesn't know your league yet).
 20. **Lineups on our site.** Show each team's line combinations directly instead of linking out to DailyFaceoff.
     Nice to have, not urgent.
 21. **News tab.** Player and team news on the site. Needs a news source we're allowed to use, so the first step is
     finding one and checking its terms.
-22. **A "My team" entry in the navigation.** Go straight to your own team (lineup and roster) instead of going
+22. **Done: a "My team" entry in the navigation.** Go straight to your own team (lineup and roster) instead of going
     through the league home page. League standings get their own place, so the same information isn't shown
     twice in two different ways.
-23. **Stats on the team page for start/bench decisions.** Show players' stats on your team page with the same
+23. **Done: stats on the team page for start/bench decisions.** Show players' stats on your team page with the same
     filters as the Players page (stat window, past seasons, averages, units), so you can compare players while
     setting the lineup.
 
