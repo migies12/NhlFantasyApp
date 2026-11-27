@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { games, playerGameOnIce, playerGameStats, players, teams } from "./schema";
 
@@ -8,8 +8,11 @@ type AnyDb = PgDatabase<PgQueryResultHKT, any>;
 
 const n = (col: unknown) => sql<number>`coalesce(sum(${col}), 0)::int`;
 
-/** Season totals for every skater: boxscore counting stats + 5v5 on-ice shot share. */
-export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2) {
+/** Optional lower bound on game date, for recent-form windows. */
+export const sinceDate = (since?: string) => (since ? gte(games.gameDate, since) : undefined);
+
+/** Season totals for every skater: boxscore counting stats + 5v5 on-ice shot share. `since` (YYYY-MM-DD) limits it to games on or after that date (last 30 days, …). */
+export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2, since?: string) {
   const box = db
     .select({
       playerId: playerGameStats.playerId,
@@ -35,7 +38,7 @@ export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2)
     })
     .from(playerGameStats)
     .innerJoin(games, eq(games.id, playerGameStats.gameId))
-    .where(and(eq(games.season, season), eq(games.gameType, gameType), sql`${playerGameStats.position} <> 'G'`))
+    .where(and(eq(games.season, season), eq(games.gameType, gameType), sql`${playerGameStats.position} <> 'G'`, sinceDate(since)))
     .groupBy(playerGameStats.playerId)
     .as("box");
 
@@ -52,7 +55,7 @@ export async function skaterSeasonTable(db: AnyDb, season: number, gameType = 2)
     })
     .from(playerGameOnIce)
     .innerJoin(games, eq(games.id, playerGameOnIce.gameId))
-    .where(and(eq(games.season, season), eq(games.gameType, gameType), eq(playerGameOnIce.strength, "5v5")))
+    .where(and(eq(games.season, season), eq(games.gameType, gameType), eq(playerGameOnIce.strength, "5v5"), sinceDate(since)))
     .groupBy(playerGameOnIce.playerId)
     .as("ev");
 
@@ -114,6 +117,22 @@ export async function playerGameLog(db: AnyDb, playerId: number, season: number,
       pim: playerGameStats.pim,
       plusMinus: playerGameStats.plusMinus,
       toiSeconds: playerGameStats.toiSeconds,
+      ppg: playerGameStats.ppg,
+      ppa: playerGameStats.ppa,
+      shg: playerGameStats.shg,
+      sha: playerGameStats.sha,
+      gwg: playerGameStats.gwg,
+      fow: playerGameStats.fow,
+      fol: playerGameStats.fol,
+      takeaways: playerGameStats.takeaways,
+      giveaways: playerGameStats.giveaways,
+      shotsAgainst: playerGameStats.shotsAgainst,
+      saves: playerGameStats.saves,
+      goalsAgainst: playerGameStats.goalsAgainst,
+      decision: playerGameStats.decision,
+      started: playerGameStats.started,
+      homeScore: games.homeScore,
+      awayScore: games.awayScore,
     })
     .from(playerGameStats)
     .innerJoin(games, eq(games.id, playerGameStats.gameId))

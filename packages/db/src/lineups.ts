@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { sinceDate } from "./queries";
 import { gameStarters, games, playerGameOnIce, playerGameStats, players, teamUnits, teams } from "./schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,7 +50,7 @@ export async function teamUnitsWithNames(db: AnyDb, teamId: number) {
 }
 
 /** Season power-play and short-handed TOI per player (regular season). */
-export async function specialTeamsToi(db: AnyDb, season: number, gameType = 2) {
+export async function specialTeamsToi(db: AnyDb, season: number, gameType = 2, since?: string) {
   const rows = await db
     .select({
       playerId: playerGameOnIce.playerId,
@@ -58,7 +59,7 @@ export async function specialTeamsToi(db: AnyDb, season: number, gameType = 2) {
     })
     .from(playerGameOnIce)
     .innerJoin(games, eq(games.id, playerGameOnIce.gameId))
-    .where(and(eq(games.season, season), eq(games.gameType, gameType)))
+    .where(and(eq(games.season, season), eq(games.gameType, gameType), sinceDate(since)))
     .groupBy(playerGameOnIce.playerId);
   return new Map(rows.map((r) => [r.playerId, r]));
 }

@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { games, playerGameStats, players, teams } from "./schema";
+import { sinceDate } from "./queries";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -8,7 +9,7 @@ type AnyDb = PgDatabase<PgQueryResultHKT, any>;
 const n = (col: unknown) => sql<number>`coalesce(sum(${col}), 0)::int`;
 
 /** Season totals for every goalie who played (any minutes), in the stat names fantasy scoring uses. */
-export async function goalieSeasonTable(db: AnyDb, season: number, gameType = 2) {
+export async function goalieSeasonTable(db: AnyDb, season: number, gameType = 2, since?: string) {
   return db
     .select({
       playerId: players.id,
@@ -32,6 +33,6 @@ export async function goalieSeasonTable(db: AnyDb, season: number, gameType = 2)
     .innerJoin(games, eq(games.id, playerGameStats.gameId))
     .innerJoin(players, eq(players.id, playerGameStats.playerId))
     .leftJoin(teams, eq(teams.id, players.currentTeamId))
-    .where(and(eq(games.season, season), eq(games.gameType, gameType), eq(playerGameStats.position, "G"), sql`${playerGameStats.toiSeconds} > 0`))
+    .where(and(eq(games.season, season), eq(games.gameType, gameType), eq(playerGameStats.position, "G"), sql`${playerGameStats.toiSeconds} > 0`, sinceDate(since)))
     .groupBy(players.id, teams.abbrev, teams.logoUrl);
 }

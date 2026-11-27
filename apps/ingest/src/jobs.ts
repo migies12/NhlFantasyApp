@@ -1,5 +1,6 @@
 import {
   clockToSeconds,
+  fetchSeasonTotals,
   type BoxscoreGoalie,
   type BoxscoreSkater,
   parseShiftReport,
@@ -7,7 +8,7 @@ import {
   type PlayByPlayResponse,
   type ScheduleGame,
 } from "@nhl/api";
-import { events, gameStarters, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
+import { events, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
 import { assignUnits, normalizePlayByPlay, onIceShotCounts, scoringPlayStats, specialTeamsUsage, toiByStrength, type GameEvent, type Shift } from "@nhl/stats";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -483,4 +484,22 @@ export async function backfillScoringPlays(db: AnyDb, season: number, log = cons
     if (updated % 100 === 0) log(`${updated}/${list.length} games`);
   }
   return updated;
+}
+
+/**
+ * Loads season totals for every player (regular season and playoffs) from the NHL stats API.
+ * Replaces that season's rows, so it's safe to re-run. About 60 requests per season.
+ */
+export async function syncSeasonTotals(db: AnyDb, api: NhlClient, season: number, log = console.log) {
+  let total = 0;
+  for (const gameType of [2, 3]) {
+    const rows = await fetchSeasonTotals(api, season, gameType);
+    await db.transaction(async (tx) => {
+      await tx.delete(playerSeasonTotals).where(and(eq(playerSeasonTotals.season, season), eq(playerSeasonTotals.gameType, gameType)));
+      await insertChunked(rows, 500, (chunk) => tx.insert(playerSeasonTotals).values(chunk));
+    });
+    total += rows.length;
+  }
+  log(`${season}: ${total} player lines`);
+  return total;
 }

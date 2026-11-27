@@ -167,6 +167,52 @@ export const playerGameStats = pgTable(
   (t) => [primaryKey({ columns: [t.gameId, t.playerId] }), index("pgs_player_idx").on(t.playerId)],
 );
 
+/**
+ * Season totals per player from the NHL stats API (all teams combined), one row per season and game type.
+ * Covers past seasons we never processed game by game. Rows may name players we have no `players` row for
+ * (retired players), so there is no foreign key; name and position come with the row.
+ */
+export const playerSeasonTotals = pgTable(
+  "player_season_totals",
+  {
+    season: integer("season").notNull(),
+    gameType: smallint("game_type").notNull(),
+    playerId: integer("player_id").notNull(),
+    name: text("name").notNull(),
+    position: text("position").notNull(),
+    teams: text("teams"),
+    gp: smallint("gp").notNull().default(0),
+    goals: smallint("goals").notNull().default(0),
+    assists: smallint("assists").notNull().default(0),
+    points: smallint("points").notNull().default(0),
+    plusMinus: smallint("plus_minus").notNull().default(0),
+    pim: smallint("pim").notNull().default(0),
+    ppg: smallint("ppg").notNull().default(0),
+    ppa: smallint("ppa").notNull().default(0),
+    shg: smallint("shg").notNull().default(0),
+    sha: smallint("sha").notNull().default(0),
+    gwg: smallint("gwg").notNull().default(0),
+    sog: smallint("sog").notNull().default(0),
+    hits: smallint("hits").notNull().default(0),
+    blocks: smallint("blocks").notNull().default(0),
+    takeaways: smallint("takeaways").notNull().default(0),
+    giveaways: smallint("giveaways").notNull().default(0),
+    fow: smallint("fow").notNull().default(0),
+    fol: smallint("fol").notNull().default(0),
+    toiSeconds: integer("toi_seconds").notNull().default(0),
+    gamesStarted: smallint("games_started"),
+    wins: smallint("wins"),
+    losses: smallint("losses"),
+    otl: smallint("otl"),
+    shotsAgainst: smallint("shots_against"),
+    saves: smallint("saves"),
+    goalsAgainst: smallint("goals_against"),
+    shutouts: smallint("shutouts"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.season, t.gameType, t.playerId] }), index("pst_player_idx").on(t.playerId)],
+);
+
 /** Derived: on-ice shot attempts and TOI per player, game and strength state. */
 export const playerGameOnIce = pgTable(
   "player_game_onice",

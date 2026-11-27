@@ -71,6 +71,13 @@
       "when": 1795639257488,
       "tag": "0009_military_polaris",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795745744330,
+      "tag": "0010_soft_firedrake",
+      "breakpoints": true
     }
   ]
 }

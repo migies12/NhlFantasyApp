@@ -1,6 +1,6 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { addDays, backfillScoringPlays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings } from "./jobs";
+import { addDays, backfillScoringPlays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -11,6 +11,8 @@ const HELP = `Usage:
                                     confirmed starting goalies, special-teams units (run often)
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
   pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
+  pnpm ingest totals [from] [to]    Season totals for every player from the NHL stats API, for past seasons
+                                    and career pages (default: 2010-11 through this season)
   pnpm ingest plays [20262027]      Recompute PPA/SHG/SHA/GWG/faceoffs for processed games from stored events`;
 
 /** One line the auto-refresh status can show. */
@@ -77,6 +79,18 @@ async function main() {
       if (!arg) throw new Error("game id required");
       console.log(await processGame(db, api, Number(arg)));
       break;
+    case "totals": {
+      const current = seasonForDate(new Date());
+      const from = Math.floor(Number(arg ?? 20102011) / 10000);
+      const to = Math.floor(Number(process.argv[4] ?? current) / 10000);
+      const n = await recordRun(db, `totals:${from}-${to}`, async () => {
+        let rows = 0;
+        for (let y = from; y <= to; y++) rows += await syncSeasonTotals(db, api, y * 10000 + y + 1);
+        return rows;
+      });
+      console.log(`${n} player-season lines loaded`);
+      break;
+    }
     case "rosters":
       await syncRosters(db, api);
       break;
