@@ -3,7 +3,7 @@
 Goal: a fantasy hockey app with everything ESPN and Yahoo offer, deeper stats than they show, and rules
 each league can customize. Web first, phone app (Expo) later. Built one feature at a time.
 
-Last updated: 2026-11-25.
+Last updated: 2026-11-26.
 
 ## Built
 
@@ -75,6 +75,19 @@ Order follows what unblocks a league actually playing a season, then what makes 
 15. Our own expected-goals model (shot distance, angle, type, rebounds, rush) and xG-based scoring and rankings.
 16. Custom stat formulas and player comparison; projections and start/sit advice driven by deployment, units and goalie starts.
 17. Phone app with Expo, using the same packages and JSON API.
+
+### Site suggestions from Mig (2026-11-26)
+What Mig likes and wants kept: the kinds of stats already shown, and the PP1/PP2 filter on the Players page.
+
+18. **Player page tabs.** Replace the one long scrolling page with tabs, like the fantasy apps: Overview,
+    Stats (one row per season, like the NHL site), Game log, and more as needed. Keep every current stat.
+    MoneyPuck's site is a good source of ideas for more stats to show (using their data still needs their permission).
+19. **More Players filters.** Pick the stat window: past seasons, season average, last 30 days, last 15 days.
+    Show who is available on a chosen day. Later, switch between available players only and every player in the league.
+20. **Lineups on our site.** Show each team's line combinations directly instead of linking out to DailyFaceoff.
+    Nice to have, not urgent.
+21. **News tab.** Player and team news on the site. Needs a news source we're allowed to use, so the first step is
+    finding one and checking its terms.
 
 ## Waiting on someone else
 
