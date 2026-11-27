@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { PlayersBrowser } from "@/components/league/PlayersBrowser";
 import { cardCls } from "@/components/ui";
 import { requireDb } from "@/lib/leagues";
+import { StatFilters } from "@/components/StatFilters";
+import { readPlayingDay } from "@/lib/statWindow";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function LeaguePlayersPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LeaguePlayersPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const user = await requireUser(`/leagues/${id}/players`);
   const db = requireDb();
@@ -16,6 +18,7 @@ export default async function LeaguePlayersPage({ params }: { params: Promise<{ 
     if (isLeagueError(e) && e.code === "not_found") notFound();
     throw e;
   });
+  const day = await readPlayingDay(db, await searchParams);
   const mine = data.myTeamId ? (await teamRoster(db, data.myTeamId, user.id)).players : [];
   return (
     <div className="space-y-4">
@@ -30,6 +33,8 @@ export default async function LeaguePlayersPage({ params }: { params: Promise<{ 
           myRoster={mine.map((p) => ({ playerId: p.playerId, name: p.name, position: p.position, slot: p.slot }))}
           movesOpen={data.movesOpen}
           hasTeam={!!data.myTeamId}
+          playing={day?.games ?? null}
+          filters={<StatFilters options={[]} value="season" day={day?.value ?? null} />}
         />
       </section>
     </div>

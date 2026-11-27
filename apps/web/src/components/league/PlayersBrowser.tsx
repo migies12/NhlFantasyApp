@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { callApi } from "@/lib/client-api";
 import { btnCls, FormError, inputCls, primaryBtnCls } from "../ui";
+import { GameCell, type PlayingMap } from "../SkaterExplorer";
 
 type Row = { playerId: number; name: string; position: string; team: string | null; gp: number; fpts: number; fptsPerGame: number; rank: number; availability: PlayerAvailability };
 type Mine = { playerId: number; name: string; position: string; slot: string | null };
@@ -12,7 +13,16 @@ type Mine = { playerId: number; name: string; position: string; slot: string | n
 const POSITIONS = ["All", "C", "L", "R", "D", "G"] as const;
 const SHOW = ["Available", "Free agents", "On waivers", "All players"] as const;
 
-export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }: { leagueId: string; rows: Row[]; myRoster: Mine[]; movesOpen: boolean; hasTeam: boolean }) {
+/** playing: only players whose NHL team plays that day (with the game shown). filters: extra controls like the day picker. */
+export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, playing, filters }: {
+  leagueId: string;
+  rows: Row[];
+  myRoster: Mine[];
+  movesOpen: boolean;
+  hasTeam: boolean;
+  playing?: PlayingMap | null;
+  filters?: React.ReactNode;
+}) {
   const router = useRouter();
   const [pos, setPos] = useState<(typeof POSITIONS)[number]>("All");
   const [show, setShow] = useState<(typeof SHOW)[number]>("Available");
@@ -26,6 +36,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return rows
+      .filter((r) => !playing || (r.team != null && playing[r.team] != null))
       .filter((r) => pos === "All" || r.position === pos)
       .filter((r) => {
         const k = r.availability.kind;
@@ -36,7 +47,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
       })
       .filter((r) => !needle || r.name.toLowerCase().includes(needle))
       .slice(0, 200);
-  }, [rows, pos, show, q]);
+  }, [rows, pos, show, q, playing]);
 
   const submit = async () => {
     if (!target) return;
@@ -60,9 +71,10 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
     <div className="space-y-3">
       {!movesOpen && <p className="text-sm text-[var(--text-secondary)]">Adds, drops and waiver claims open once the draft is complete.</p>}
       {done && <p className="text-sm">{done}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <input placeholder="Search players" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} w-48`} />
-        <select value={show} onChange={(e) => setShow(e.target.value as (typeof SHOW)[number])} className={`${inputCls} w-auto`}>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {filters}
+        <input placeholder="Search players" value={q} onChange={(e) => setQ(e.target.value)} className="ctl w-48" />
+        <select value={show} onChange={(e) => setShow(e.target.value as (typeof SHOW)[number])} className="ctl w-auto">
           {SHOW.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="tabs">
@@ -94,7 +106,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
 
       <table className="w-full text-sm">
         <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
-          <tr><th className="py-1 font-normal">Rk</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">NHL</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">/GP</th><th className="pl-4 font-normal">Status</th><th /></tr>
+          <tr><th className="py-1 font-normal">Rk</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">NHL</th>{playing && <th className="font-normal">Game</th>}<th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">/GP</th><th className="pl-4 font-normal">Status</th><th /></tr>
         </thead>
         <tbody>
           {list.map((r) => {
@@ -105,6 +117,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
                 <td>{r.position}</td>
                 <td>{r.team ?? "–"}</td>
+                {playing && <td className="whitespace-nowrap">{r.team && playing[r.team] ? <GameCell g={playing[r.team]!} /> : "–"}</td>}
                 <td className="num text-right">{r.gp}</td>
                 <td className="num text-right font-medium">{r.fpts.toFixed(1)}</td>
                 <td className="num text-right">{r.fptsPerGame.toFixed(2)}</td>
@@ -123,6 +136,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam }:
           })}
         </tbody>
       </table>
+      {list.length === 0 && <p className="notice text-sm">{playing && Object.keys(playing).length === 0 ? "No NHL games that day. Pick another day." : "No players match these filters."}</p>}
       {list.length === 200 && <p className="text-xs text-[var(--text-secondary)]">Showing the top 200. Search or filter to find others.</p>}
     </div>
   );

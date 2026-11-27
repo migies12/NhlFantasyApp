@@ -28,7 +28,7 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
   const past = options.filter((o) => /^\d{8}$/.test(o.value));
   return (
     <>
-      <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+      {options.length > 0 && <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
         Stats
         <select value={value} onChange={(e) => go("stats", e.target.value)} className="ctl text-[var(--text-primary)]">
           {recent.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -38,7 +38,7 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
             </optgroup>
           )}
         </select>
-      </label>
+      </label>}
       {showDay && (
         <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
           Plays
