@@ -95,6 +95,12 @@ What Mig likes and wants kept: the kinds of stats already shown, and the PP1/PP2
     Nice to have, not urgent.
 21. **News tab.** Player and team news on the site. Needs a news source we're allowed to use, so the first step is
     finding one and checking its terms.
+22. **A "My team" entry in the navigation.** Go straight to your own team (lineup and roster) instead of going
+    through the league home page. League standings get their own place, so the same information isn't shown
+    twice in two different ways.
+23. **Stats on the team page for start/bench decisions.** Show players' stats on your team page with the same
+    filters as the Players page (stat window, past seasons, averages, units), so you can compare players while
+    setting the lineup.
 
 ## Waiting on someone else
 
