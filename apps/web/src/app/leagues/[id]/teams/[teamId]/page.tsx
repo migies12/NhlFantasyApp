@@ -1,18 +1,23 @@
-import { getLineup, isLeagueError, profilesFor, teamRoster, teamSeasonLog } from "@nhl/league";
+import { getLeagueView, getLineup, isLeagueError, profilesFor, teamRoster, teamSeasonLog } from "@nhl/league";
 import { LineupEditor } from "@/components/league/LineupEditor";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { TeamBrandingEditor } from "@/components/league/TeamBrandingEditor";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cardCls } from "@/components/ui";
+import { GoalieExplorer } from "@/components/GoalieExplorer";
+import { SkaterExplorer } from "@/components/SkaterExplorer";
+import { StatFilters } from "@/components/StatFilters";
+import { readStatWindow, windowGoalies, windowLabel, windowSkaters } from "@/lib/statWindow";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeamPage({ params, searchParams }: { params: Promise<{ id: string; teamId: string }>; searchParams: Promise<{ day?: string }> }) {
+export default async function TeamPage({ params, searchParams }: { params: Promise<{ id: string; teamId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id, teamId } = await params;
-  const { day } = await searchParams;
+  const sp = await searchParams;
+  const day = typeof sp.day === "string" ? sp.day : undefined;
   const user = await requireUser(`/leagues/${id}/teams/${teamId}`);
   const r = await teamRoster(requireDb(), teamId, user.id).catch((e) => {
     if (isLeagueError(e) && e.code === "not_found") notFound();
@@ -23,8 +28,27 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const canDrop = r.team.managerUserId === user.id && r.league.status === "active";
   const lineup = await getLineup(requireDb(), teamId, user.id, day);
   const log = await teamSeasonLog(requireDb(), id, teamId, user.id);
+  // Player stats for this roster with the same windows as the Players page, to compare for start/sit.
+  const db = requireDb();
+  const ids = r.players.map((p) => p.playerId);
+  const showStats = sp.view === "stats" && ids.length > 0;
+  const base = `/leagues/${id}/teams/${teamId}`;
+  const viewHref = (v: "lineup" | "stats") => {
+    const q = new URLSearchParams();
+    if (day) q.set("day", day);
+    if (v === "stats") {
+      q.set("view", "stats");
+      if (typeof sp.stats === "string") q.set("stats", sp.stats);
+    }
+    const qs = q.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
+  const hasGoalies = r.players.some((p) => p.position === "G");
+  const stats = showStats ? await readStatWindow(db, sp) : null;
+  const leagueRules = stats ? ((await getLeagueView(db, id, user.id)).scoring?.rules ?? {}) : {};
+  const [skaters, goalies] = stats ? await Promise.all([windowSkaters(db, stats.window), hasGoalies ? windowGoalies(db, stats.window) : []]) : [[], []];
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className={`${showStats ? "" : "max-w-4xl"} space-y-4`}>
       <div>
         <div className="mt-1 flex flex-wrap items-center gap-4">
           <TeamLogo name={r.team.name} abbrev={r.team.abbrev} src={r.team.logoUrl} accent={manager?.accentColor} size={64} />
@@ -61,10 +85,25 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
           </table>
         </details>
       )}
+      {r.players.length > 0 && (
+        <nav className="tabs" aria-label="Roster view">
+          <Link href={viewHref("lineup")} className="tab" aria-current={!showStats ? "page" : undefined} scroll={false}>Lineup</Link>
+          <Link href={viewHref("stats")} className="tab" aria-current={showStats ? "page" : undefined} scroll={false}>Player stats</Link>
+        </nav>
+      )}
       {r.players.length === 0 ? (
         <section className={cardCls}><p className="text-sm text-[var(--text-secondary)]">No players yet. Rosters fill during the draft.</p></section>
       ) : (
-        <LineupEditor view={lineup} basePath={`/leagues/${id}/teams/${teamId}`} canDrop={canDrop} waiverDays={r.league.waiverDays} leagueId={id} />
+        !showStats && <LineupEditor view={lineup} basePath={`/leagues/${id}/teams/${teamId}`} canDrop={canDrop} waiverDays={r.league.waiverDays} leagueId={id} />
+      )}
+      {stats && (
+        <section id="stats" className="space-y-3">
+          <div>
+            <p className="text-sm text-[var(--text-secondary)]">{windowLabel(stats.window)}. Compare players before setting the lineup. Fantasy points use this league&rsquo;s scoring.</p>
+          </div>
+          <SkaterExplorer rows={skaters} onlyIds={ids} compact scoring={leagueRules} filters={<StatFilters options={stats.options} value={stats.value} day={null} showDay={false} />} />
+          {hasGoalies && <GoalieExplorer rows={goalies} onlyIds={ids} scoring={leagueRules} />}
+        </section>
       )}
     </div>
   );

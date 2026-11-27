@@ -82,12 +82,17 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
       {standings && board?.week && (
         <section>
-          <h2 className="section-title mb-2">Standings</h2>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="section-title">Standings</h2>
+            <Link href={`/leagues/${id}/standings`} className="text-sm text-[var(--blue)] hover:underline">Full standings →</Link>
+          </div>
           <StandingsTable leagueId={id} data={standings} />
         </section>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      {/* Once the season runs, the standings above list every team, so the plain team list would repeat them. */}
+      <div className={standings ? "" : "grid gap-6 md:grid-cols-2"}>
+        {!standings && (
         <section className={cardCls}>
           <h2 className="section-title mb-3">Teams</h2>
           <ol className="space-y-2 text-sm">
@@ -115,6 +120,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             ))}
           </ol>
         </section>
+        )}
 
         <section className={cardCls}>
           <h2 className="section-title mb-1">Scoring</h2>

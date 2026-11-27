@@ -2,11 +2,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NhlClient } from "@nhl/api";
-import { games, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
+import { games, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { processGame, processPendingGames, syncConfirmedStarters, syncSchedule, syncSpecialTeams } from "./jobs";
+import { processGame, processPendingGames, syncConfirmedStarters, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
 
 const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
@@ -143,5 +143,30 @@ describe("ingest pipeline (in-memory Postgres)", () => {
     // the fixture game is all 5v5, so there are no units to assign yet
     expect(await syncSpecialTeams(db, 20262027)).toBe(0);
     expect(await syncConfirmedStarters(db, api, "2026-11-20")).toBe(0);
+  });
+});
+
+describe("season totals", () => {
+  it("loads every player's season line and replaces it on a re-run", async () => {
+    let goals = 10;
+    const fetchImpl = (async (url: string) => {
+      const report = new URL(url).pathname.split("/en/")[1];
+      const gameType = decodeURIComponent(url).includes("gameTypeId=3") ? 3 : 2;
+      const data =
+        gameType === 3 ? [] :
+        report === "skater/summary" ? [{ playerId: 7, skaterFullName: "Old Timer", positionCode: "C", teamAbbrevs: "HOM", gamesPlayed: 50, goals, assists: 5, points: goals + 5, ppGoals: 2, ppPoints: 4, shots: 100, timeOnIcePerGame: 900 }] :
+        report === "skater/realtime" ? [{ playerId: 7, hits: 30, blockedShots: 12 }] :
+        report === "skater/faceoffwins" ? [{ playerId: 7, totalFaceoffWins: 200, totalFaceoffLosses: 180 }] :
+        [{ playerId: 8, goalieFullName: "Old Goalie", teamAbbrevs: "AWY", gamesPlayed: 30, gamesStarted: 29, wins: 15, losses: 10, otLosses: 4, saves: 800, goalsAgainst: 80, shotsAgainst: 880, shutouts: 2 }];
+      return new Response(JSON.stringify({ data, total: data.length }));
+    }) as typeof fetch;
+    const client = new NhlClient({ fetchImpl, minIntervalMs: 0 });
+    expect(await syncSeasonTotals(db, client, 20152016, () => {})).toBe(2);
+    goals = 12;
+    await syncSeasonTotals(db, client, 20152016, () => {});
+    const rows = await playerCareer(db, 7);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ season: 20152016, gameType: 2, goals: 12, ppa: 2, hits: 30, fow: 200, toiSeconds: 45000 });
+    expect((await playerCareer(db, 8))[0]).toMatchObject({ position: "G", wins: 15, otl: 4 });
   });
 });

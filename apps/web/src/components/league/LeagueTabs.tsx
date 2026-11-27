@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 type Tab = { href: string; label: string; also?: string[] };
 
 /** Pill tabs for a league's sections; the current one is lit. */
-export function LeagueTabs({ leagueId, canEditSettings, draftLive }: { leagueId: string; canEditSettings: boolean; draftLive: boolean }) {
+export function LeagueTabs({ leagueId, canEditSettings, draftLive, myTeamId }: { leagueId: string; canEditSettings: boolean; draftLive: boolean; myTeamId: string | null }) {
   const path = usePathname();
   const base = `/leagues/${leagueId}`;
   const tabs: Tab[] = [
-    { href: base, label: "Home" },
+    ...(myTeamId ? [{ href: `${base}/teams/${myTeamId}`, label: "My team" }] : []),
+    { href: base, label: "League" },
     { href: `${base}/scoreboard`, label: "Scoreboard", also: [`${base}/matchups`] },
     { href: `${base}/standings`, label: "Standings" },
     { href: `${base}/schedule`, label: "Schedule" },

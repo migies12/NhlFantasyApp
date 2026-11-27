@@ -33,7 +33,7 @@ export default async function LeagueLayout({ children, params }: { children: Rea
           </span>
           <span className={`badge ${league.status === "drafting" ? "badge-live" : league.status === "active" ? "badge-win" : "badge-soft"}`}>{status}</span>
         </div>
-        <LeagueTabs leagueId={id} canEditSettings={permissions.editSettings} draftLive={league.status === "drafting"} />
+        <LeagueTabs leagueId={id} canEditSettings={permissions.editSettings} draftLive={league.status === "drafting"} myTeamId={teams.find((t) => t.mine)?.id ?? null} />
       </div>
       {children}
     </div>

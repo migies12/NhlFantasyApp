@@ -1,6 +1,6 @@
 "use client";
 import { goalieStatLine } from "@nhl/league/rules";
-import { fantasyPoints } from "@nhl/stats";
+import { fantasyPoints, type ScoringRules } from "@nhl/stats";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fmt, toi } from "@/lib/format";
@@ -52,15 +52,18 @@ const COLUMNS: Col[] = [
 const ctl = "ctl";
 
 /** skatersHref: base URL of the skater table; picking a skater position goes there with ?pos=. */
-export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds }: {
+export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, scoring }: {
   rows: GoalieRow[];
   skatersHref?: string;
   filters?: React.ReactNode;
   playing?: PlayingMap | null;
   onlyIds?: number[];
+  /** League scoring; defaults to the visitor's own rules. */
+  scoring?: ScoringRules;
 }) {
   const router = useRouter();
-  const [rules] = useScoringRules();
+  const [myRules] = useScoringRules();
+  const rules = scoring ?? myRules;
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("all");
   const [minGp, setMinGp] = useState(0);
@@ -68,7 +71,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds }:
 
   const cols: Col[] = [
     ...COLUMNS,
-    { key: "fpts", label: "FPTS", title: "Fantasy points with your scoring rules (edit on the Fantasy scoring page)", value: (r) => fantasyPoints(goalieStatLine(r), rules), digits: 1 },
+    { key: "fpts", label: "FPTS", title: scoring ? "Fantasy points with this league's scoring" : "Fantasy points with your scoring rules (edit on the Fantasy scoring page)", value: (r) => fantasyPoints(goalieStatLine(r), rules), digits: 1 },
   ];
   const teams = useMemo(() => [...new Set(rows.flatMap((r) => r.team?.split(", ") ?? []))].sort(), [rows]);
   const shown = useMemo(() => {

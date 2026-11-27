@@ -1,7 +1,7 @@
 "use client";
 import type { UnitLabel } from "@nhl/db";
 import { skaterStatLine } from "@nhl/league/rules";
-import { fantasyPoints } from "@nhl/stats";
+import { fantasyPoints, type ScoringRules } from "@nhl/stats";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fmt, fmtPct, pct, per60, toi } from "@/lib/format";
@@ -141,7 +141,7 @@ const ctl = "ctl";
  * playing: when set, only players whose team plays that day are listed, with the game shown.
  * onlyIds: limit the table to these players (a fantasy roster) and drop the team filter.
  */
-export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing, filters, onlyIds, compact = false }: {
+export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing, filters, onlyIds, compact = false, scoring }: {
   rows: SkaterRow[];
   goaliesHref?: string;
   initialPos?: string;
@@ -150,9 +150,12 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
   filters?: React.ReactNode;
   onlyIds?: number[];
   compact?: boolean;
+  /** League scoring; defaults to the visitor's own rules from the Fantasy scoring page. */
+  scoring?: ScoringRules;
 }) {
   const router = useRouter();
-  const [rules] = useScoringRules();
+  const [myRules] = useScoringRules();
+  const rules = scoring ?? myRules;
   const [q, setQ] = useState("");
   const [pos, setPos] = useState(initialPos);
   const [team, setTeam] = useState("all");
@@ -176,7 +179,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
   const fptsCol: Col = {
     key: "fpts",
     label: "FPTS",
-    title: "Fantasy points with your scoring rules (edit on the Fantasy scoring page)",
+    title: scoring ? "Fantasy points with this league's scoring" : "Fantasy points with your scoring rules (edit on the Fantasy scoring page)",
     group: "Fantasy",
     counting: true,
     value: (r, m) => rate(fantasyPoints(skaterStatLine(r), rules), r, m),

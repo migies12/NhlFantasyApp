@@ -95,10 +95,17 @@ export async function listLeaguesForUser(db: AnyDb, userId: string) {
     .where(inArray(fantasyTeams.leagueId, rows.map((r) => r.id)))
     .groupBy(fantasyTeams.leagueId);
   const teamCount = new Map(counts.map((c) => [c.leagueId, Number(c.n)]));
+  const mine = await db
+    .select({ leagueId: fantasyTeams.leagueId, id: fantasyTeams.id, name: fantasyTeams.name })
+    .from(fantasyTeams)
+    .where(and(inArray(fantasyTeams.leagueId, rows.map((r) => r.id)), eq(fantasyTeams.managerUserId, userId)));
+  const myTeam = new Map(mine.map((t) => [t.leagueId, { id: t.id, name: t.name }]));
   return rows.map(({ settings, ...r }) => ({
     ...r,
     role: r.role as LeagueRole,
     teams: teamCount.get(r.id) ?? 0,
+    /** The team this user manages here, if any. */
+    myTeam: myTeam.get(r.id) ?? null,
     maxTeams: readSettings(settings).maxTeams,
   }));
 }

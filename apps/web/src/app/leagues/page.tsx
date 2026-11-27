@@ -21,12 +21,18 @@ export default async function LeaguesPage() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {leagues.map((l) => (
               <li key={l.id}>
-                <Link href={`/leagues/${l.id}`} className={`${cardCls} block hover:border-[var(--text-secondary)]`}>
-                  <div className="font-medium">{l.name}</div>
-                  <div className="text-sm text-[var(--text-secondary)]">
-                    {seasonLabel(l.season)} · {l.teams}/{l.maxTeams} teams{l.role === "commissioner" ? " · Commissioner" : ""}
+                <div className={`${cardCls} flex h-full flex-col gap-3`}>
+                  <Link href={`/leagues/${l.id}`} className="group">
+                    <div className="font-medium group-hover:text-[var(--blue)] group-hover:underline">{l.name}</div>
+                    <div className="text-sm text-[var(--text-secondary)]">
+                      {seasonLabel(l.season)} · {l.teams}/{l.maxTeams} teams{l.role === "commissioner" ? " · Commissioner" : ""}
+                    </div>
+                  </Link>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    {l.myTeam && <Link href={`/leagues/${l.id}/teams/${l.myTeam.id}`} className="btn btn-primary btn-sm">My team</Link>}
+                    <Link href={`/leagues/${l.id}/standings`} className="btn btn-sm">Standings</Link>
                   </div>
-                </Link>
+                </div>
               </li>
             ))}
           </ul>
