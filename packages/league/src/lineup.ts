@@ -82,27 +82,27 @@ export function assertLocksKept(before: Assignment[], next: Assignment[], locked
 }
 
 /**
- * Start Active Players: move bench players who play today into open active slots (best first,
- * in the order given), and swap out active players with no game for benched players who have one.
- * Locked players never move.
+ * Start Active Players: moves bench players who play that day into EMPTY active slots only,
+ * best first. It never moves anyone out of a slot the manager filled; replacing starters is
+ * only done by the explicit Auto-set week (optimizeDay). Locked players never move.
  */
-export function startActive(roster: LineupPlayer[], current: Assignment[], slots: RosterSlots, playsToday: Set<number>, locked: Set<number>): Assignment[] {
+export function startActive(
+  roster: LineupPlayer[],
+  current: Assignment[],
+  slots: RosterSlots,
+  playsToday: Set<number>,
+  locked: Set<number>,
+  value: (playerId: number) => number = () => 0,
+): Assignment[] {
   const next = current.map((a) => ({ ...a }));
   const pos = (id: number) => asPosition(roster.find((r) => r.playerId === id)?.position ?? "C");
   const count = (s: RosterSlot) => next.filter((a) => a.slot === s).length;
-  for (const bench of next.filter((a) => a.slot === "BN" && playsToday.has(a.playerId) && !locked.has(a.playerId))) {
-    const options = eligibleSlots(pos(bench.playerId)).filter(isActiveSlot);
-    const open = options.find((s) => count(s) < slots[s]);
-    if (open) {
-      bench.slot = open;
-      continue;
-    }
-    // Swap with an active player who has no game today.
-    const idle = next.find((a) => options.includes(a.slot) && !playsToday.has(a.playerId) && !locked.has(a.playerId));
-    if (idle) {
-      idle.slot = "BN";
-      bench.slot = options.find((s) => count(s) < slots[s]) ?? options[0]!;
-    }
+  const bench = next
+    .filter((a) => a.slot === "BN" && playsToday.has(a.playerId) && !locked.has(a.playerId))
+    .sort((a, b) => value(b.playerId) - value(a.playerId));
+  for (const b of bench) {
+    const open = eligibleSlots(pos(b.playerId)).filter(isActiveSlot).find((s) => count(s) < slots[s]);
+    if (open) b.slot = open;
   }
   return next;
 }

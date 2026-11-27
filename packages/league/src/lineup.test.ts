@@ -39,17 +39,17 @@ describe("lineup rules", () => {
     expect(() => validateLineup(roster, base.slice(1), slots)).toThrow(/needs a slot/);
     expect(() => validateLineup(roster, base.map((a) => ({ ...a, slot: "BN" })), slots)).toThrow(/Only 2 BN/);
   });
-  it("Start Active fills open slots and swaps out idle starters, never locked ones", () => {
+  it("Start Active only fills empty slots and never replaces anyone", () => {
     const cur: Assignment[] = [
       { playerId: 1, slot: "C" }, { playerId: 2, slot: "BN" }, { playerId: 3, slot: "LW" },
       { playerId: 4, slot: "D" }, { playerId: 5, slot: "G" }, { playerId: 6, slot: "BN" },
     ];
-    const next = startActive(roster, cur, slots, new Set([2, 6, 3]), new Set());
-    expect(next.filter((a) => a.slot === "BN").map((a) => a.playerId)).toEqual([1]);
-    expect(next.find((a) => a.playerId === 2)!.slot).toBe("UTIL");
-    expect(next.find((a) => a.playerId === 6)!.slot).toBe("C");
-    const locked = startActive(roster, cur, slots, new Set([2, 6]), new Set([1]));
-    expect(locked.find((a) => a.playerId === 1)!.slot).toBe("C");
+    // 1 (no game) keeps C; only UTIL is empty, so the better of 2 and 6 takes it.
+    const next = startActive(roster, cur, slots, new Set([2, 6, 3]), new Set(), (id) => (id === 6 ? 5 : 1));
+    expect(next.find((a) => a.playerId === 1)!.slot).toBe("C");
+    expect(next.find((a) => a.playerId === 6)!.slot).toBe("UTIL");
+    expect(next.find((a) => a.playerId === 2)!.slot).toBe("BN");
+    expect(next.filter((a, i) => cur[i]!.slot !== "BN" && a.slot !== cur[i]!.slot)).toEqual([]);
   });
 });
 
