@@ -12,6 +12,7 @@
     "ingest": "pnpm --filter @nhl/ingest start",
     "sandbox": "pnpm --filter @nhl/sandbox start",
     "sandbox:dev": "zsh scripts/sandbox-dev.sh",
+    "sandbox:start": "zsh scripts/sandbox-dev.sh start",
     "refresh:on": "zsh scripts/refresh-ctl.sh on",
     "refresh:off": "zsh scripts/refresh-ctl.sh off",
     "refresh:status": "zsh scripts/refresh-ctl.sh status"

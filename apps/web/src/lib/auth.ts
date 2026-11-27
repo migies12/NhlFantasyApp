@@ -2,6 +2,7 @@ import "server-only";
 import { accounts, sessions, users, verifications } from "@nhl/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { SANDBOX_COOKIE_PREFIX, sandboxEnabled } from "@nhl/sandbox/config";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "./db";
 
@@ -23,5 +24,7 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: true },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   telemetry: { enabled: false },
+  // The sandbox server shares the site's address (see proxy.ts), so its cookies get their own names.
+  advanced: sandboxEnabled(process.env) ? { cookiePrefix: SANDBOX_COOKIE_PREFIX } : undefined,
   plugins: [nextCookies()],
 });

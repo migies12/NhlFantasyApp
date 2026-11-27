@@ -10,6 +10,8 @@ try {
 }
 
 const config: NextConfig = {
+  // The sandbox server builds into its own folder (scripts/sandbox-dev.sh), away from the live .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Internal workspace packages ship TypeScript source.
   transpilePackages: ["@nhl/api", "@nhl/db", "@nhl/league", "@nhl/stats", "@nhl/sandbox"],
   serverExternalPackages: ["postgres"],

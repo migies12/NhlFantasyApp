@@ -86,3 +86,16 @@ In sandbox mode a bar under the header lets you act as any fake manager, and `/s
 draft helpers. It is on only when `RINK_LAB_SANDBOX=1`, the build is not production and the database name ends in
 `_sandbox` (`packages/sandbox/src/config.ts`), so the live site never shows it. The CLI refuses any target database
 not named `*_sandbox`. Fake accounts use emails ending `@sandbox.test`.
+
+### "Try the sandbox" toggle on the shared site (temporary)
+
+For the testing phase, visitors to the live site can switch into the sandbox and back. `apps/web/src/proxy.ts`
+forwards every request from a browser with the `rinklab-mode=sandbox` cookie to the sandbox server, so it lives
+at the same link. The sandbox server has its own database, auth secret and cookie names (`rinklab-sandbox.*`),
+so entering it never signs anyone out of, or into, their real account.
+
+- Sandbox server: `pnpm sandbox:start` (production build into `apps/web/.next-sandbox`, port 3003).
+- Live server: start it with `RINK_LAB_SANDBOX_UPSTREAM=http://localhost:3003`. That shows "Try the sandbox"
+  in the header; `/sandbox-mode/on` and `/sandbox-mode/off` set and clear the cookie.
+- **Off switch:** restart the live server without `RINK_LAB_SANDBOX_UPSTREAM`. To remove the feature entirely,
+  delete `proxy.ts` and `SandboxEntry` in `components/SandboxBar.tsx`.

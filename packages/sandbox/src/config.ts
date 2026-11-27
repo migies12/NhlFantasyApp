@@ -30,10 +30,42 @@ export const isSandboxDatabase = (url: string | undefined) => !!databaseName(url
 
 export const isSandboxEmail = (email: string) => email.toLowerCase().endsWith(SANDBOX_EMAIL_DOMAIN);
 
+type Env = Record<string, string | undefined>;
+
 /**
- * True only when all three hold: RINK_LAB_SANDBOX=1, the app is not a production build (`next start`),
- * and DATABASE_URL points at a database whose name ends in "_sandbox".
+ * True for the sandbox server itself: RINK_LAB_SANDBOX=1 and DATABASE_URL points at a database whose name
+ * ends in "_sandbox". The live server runs on `nhl` without the flag, so it never turns the switcher on.
  */
-export function sandboxEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.RINK_LAB_SANDBOX === "1" && env.NODE_ENV !== "production" && isSandboxDatabase(env.DATABASE_URL);
+export function sandboxEnabled(env: Env = process.env): boolean {
+  return env.RINK_LAB_SANDBOX === "1" && isSandboxDatabase(env.DATABASE_URL);
+}
+
+/* ------------------------------------------------------------------ *
+ * Sandbox toggle on the shared site (temporary, for the testing phase) *
+ * ------------------------------------------------------------------ */
+
+/** Visitors with this cookie set to "sandbox" are served by the sandbox server instead of the real app. */
+export const SANDBOX_MODE_COOKIE = "rinklab-mode";
+
+/** The sandbox server's sign-in cookies use this prefix, so they never replace a visitor's real sign-in. */
+export const SANDBOX_COOKIE_PREFIX = "rinklab-sandbox";
+
+export const SANDBOX_ON_PATH = "/sandbox-mode/on";
+export const SANDBOX_OFF_PATH = "/sandbox-mode/off";
+
+/**
+ * The single on/off switch for the toggle: the real server offers "Try the sandbox" only when
+ * RINK_LAB_SANDBOX_UPSTREAM is the sandbox server's address (for example http://localhost:3003).
+ * Unset it (and restart) to turn the toggle off for everyone.
+ */
+export function sandboxUpstream(env: Env = process.env): string | null {
+  if (sandboxEnabled(env)) return null; // the sandbox never forwards to itself
+  const v = env.RINK_LAB_SANDBOX_UPSTREAM?.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.origin : null;
+  } catch {
+    return null;
+  }
 }

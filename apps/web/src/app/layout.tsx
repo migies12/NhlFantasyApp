@@ -3,7 +3,7 @@ import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { NavLink } from "@/components/NavLink";
-import { SandboxBar } from "@/components/SandboxBar";
+import { SandboxBar, SandboxEntry } from "@/components/SandboxBar";
 import { SignOutButton } from "@/components/UserMenu";
 import { Wordmark } from "@/components/Wordmark";
 import { getUser } from "@/lib/session";
@@ -32,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <NavLink href="/leagues">Leagues</NavLink>
             </span>
             <span className="ml-auto flex items-center gap-4 text-sm font-medium text-white/80 [&_button]:text-white/60 [&_button:hover]:text-white">
+              <SandboxEntry />
               {user ? (
                 <>
                   <Link href="/profile" className="flex items-center gap-2 hover:text-white" title="Edit your profile">
