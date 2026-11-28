@@ -25,6 +25,7 @@ Last updated: 2026-11-26 (Built and Known gaps refreshed).
 - Snake draft room: draft order, pick clock with autopick, pause and resume, commissioner picks
 - Free agents, drops and rolling waivers with claims and waiver priority
 - A My team tab in every league, with a Player stats view (same stat windows, league scoring) next to the lineup
+- Games this week planner on each team: games per night, light nights, games lost to a full lineup, projected points left vs the opponent
 - Daily lineups with per-game locks, Start Active Players, and Auto-set week (best lineup for each remaining day)
 - Head-to-head seasons: Monday-to-Sunday scoring weeks, round-robin schedule, ties, bye or league median for odd team counts
 - Team points per day from active slots only, using that day's scoring version; live matchup page and weekly scoreboard

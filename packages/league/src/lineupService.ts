@@ -1,10 +1,11 @@
 /** Daily lineup use cases. Locks are checked here, on the server, for every save. */
-import { fantasyTeams, games, leagueMembers, leagues, leagueWeeks, lineupEntries, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
+import { fantasyTeams, games, leagueMembers, leagues, leagueWeeks, lineupEntries, matchups, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
 import { rankedPlayerPool } from "./draftService";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
 import { assertLocksKept, isActiveSlot, optimizeDay, resolveLineup, startActive, validateLineup, type Assignment, type LineupPlayer } from "./lineup";
-import { addDaysIso } from "./schedule";
+import { planWeek } from "./planner";
+import { addDaysIso, mondayOf } from "./schedule";
 import { readSettings, type RosterSlot } from "./settings";
 import type { AnyDb } from "./service";
 
@@ -172,3 +173,88 @@ export async function autoSetWeek(db: AnyDb, teamId: string, userId: string, day
   });
   return { days };
 }
+
+/**
+ * Games-left planner for the scoring week containing today: each rostered player's games per day,
+ * light nights, how many games the lineup slots can actually start, and the projected points for
+ * this team and its opponent (fantasy points per game times usable starts). Any league member can see it.
+ */
+export async function weekPlanner(db: AnyDb, teamId: string, userId: string, now = new Date()) {
+  const { team, league } = await teamContext(db, teamId, userId);
+  const today = nhlToday(now);
+  const [w] = await db
+    .select()
+    .from(leagueWeeks)
+    .where(and(eq(leagueWeeks.leagueId, league.id), lte(leagueWeeks.start, today), gte(leagueWeeks.end, today)));
+  const start = w?.start ?? mondayOf(today);
+  const end = w?.end ?? addDaysIso(start, 6);
+  const days: string[] = [];
+  for (let d = start; d <= end; d = addDaysIso(d, 1)) days.push(d);
+
+  const gameRows = await db
+    .select({ day: games.gameDate, home: games.homeTeamId, away: games.awayTeamId })
+    .from(games)
+    .where(and(gte(games.gameDate, start), lte(games.gameDate, end), inArray(games.gameType, [2, 3])));
+  const teamsPlaying = new Map<string, Set<number>>();
+  for (const g of gameRows) {
+    const set = teamsPlaying.get(String(g.day)) ?? new Set<number>();
+    set.add(g.home).add(g.away);
+    teamsPlaying.set(String(g.day), set);
+  }
+  const abbrevs = new Map((await db.select({ id: nhlTeams.id, abbrev: nhlTeams.abbrev }).from(nhlTeams)).map((t) => [t.id, t.abbrev]));
+  const opponents = new Map<string, Map<number, string>>();
+  for (const g of gameRows) {
+    const m = opponents.get(String(g.day)) ?? new Map<number, string>();
+    m.set(g.home, `vs ${abbrevs.get(g.away) ?? "?"}`).set(g.away, `at ${abbrevs.get(g.home) ?? "?"}`);
+    opponents.set(String(g.day), m);
+  }
+
+  const pool = await rankedPlayerPool(db, league.id, now);
+  const ppg = new Map(pool.map((p) => [p.playerId, p.fptsPerGame]));
+  const value = (id: number) => ppg.get(id) ?? 0;
+
+  const planFor = async (id: string) => {
+    const { rows } = await lineupFor(db, id, today, league.settings.roster, now);
+    const roster = rows.map((r) => ({ playerId: r.playerId, position: r.position, nhlTeamId: r.nhlTeamId, slot: r.slot }));
+    const plan = planWeek({ days, today, roster, slots: league.settings.roster, teamsPlaying, value });
+    return { rows, plan };
+  };
+
+  const mine = await planFor(team.id);
+  const week = w ? { week: w.week, kind: w.kind, start, end } : { week: null, kind: null, start, end };
+  let opponent: { id: string; name: string; totals: ReturnType<typeof planWeek>["totals"] } | null = null;
+  if (w) {
+    const [m] = await db
+      .select()
+      .from(matchups)
+      .where(and(eq(matchups.leagueId, league.id), eq(matchups.week, w.week), or(eq(matchups.homeTeamId, team.id), eq(matchups.awayTeamId, team.id))));
+    const oppId = m ? (m.homeTeamId === team.id ? m.awayTeamId : m.homeTeamId) : null;
+    if (oppId) {
+      const [o] = await db.select({ id: fantasyTeams.id, name: fantasyTeams.name }).from(fantasyTeams).where(eq(fantasyTeams.id, oppId));
+      if (o) opponent = { ...o, totals: (await planFor(o.id)).plan.totals };
+    }
+  }
+
+  return {
+    team: { id: team.id, name: team.name },
+    week,
+    today,
+    days: mine.plan.days.map((d) => ({ ...d, startSlots: Object.entries(league.settings.roster).filter(([s]) => isActiveSlot(s as RosterSlot)).reduce((n, [, c]) => n + c, 0) })),
+    players: mine.rows.map((r) => ({
+      playerId: r.playerId,
+      name: r.name,
+      position: r.position,
+      nhlTeam: r.nhlTeam,
+      nhlLogo: r.nhlLogo,
+      headshotUrl: r.headshotUrl,
+      slot: r.slot,
+      fptsPerGame: value(r.playerId),
+      gamesLeft: mine.plan.gamesLeft.get(r.playerId) ?? 0,
+      /** Opponent label per day ("vs BOS"), null when no game. */
+      schedule: days.map((d) => (r.nhlTeamId ? opponents.get(d)?.get(r.nhlTeamId) ?? null : null)),
+    })),
+    totals: mine.plan.totals,
+    opponent,
+  };
+}
+export type WeekPlannerView = Awaited<ReturnType<typeof weekPlanner>>;
