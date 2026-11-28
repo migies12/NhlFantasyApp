@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rink Lab card set</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a game-day tool for one guy and his friends. Confident, dense, a little bit of a collector.
+   IDEA: the hockey card set. Every player you own is a card; the front is who he is, the back is his numbers.
+   PICTURE: the matchup as centre ice (two benches, a red centre line, the score in faceoff-circle size), and a card front on player pages.
+   COLOUR and TYPE: fresh-ice white and blue-line ink do almost everything. One blue for actions; red only for the logo and live games; team colour as thin stripes.
+   Big Shoulders Display for names and numbers (arena signage), Archivo for everything you read.
+   LAYOUT: left aligned, dense tables, square data, rounded only where something is a card. */
+:root{color-scheme:light dark;
+  --ice:light-dark(#ffffff,#0a1628);
+  --boards:light-dark(#f2f6fa,#0f1f36);
+  --glass:light-dark(#e3ebf3,#1a2d4a);
+  --ink:light-dark(#0e2148,#e8f0fa);
+  --ink-2:light-dark(#4b5d7a,#9db0c9);
+  --ink-3:light-dark(#7d8ca3,#6c809d);
+  --blue:light-dark(#1747c4,#6e9cff);
+  --blue-fill:light-dark(#1747c4,#3b6ff0);
+  --red:light-dark(#d1202f,#ff5a66);
+  --win:light-dark(#0b7a43,#3fd68a);
+  --gold:light-dark(#9a6b00,#f2c14e);
+  --line:light-dark(#d6e0eb,#22385a);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ice);color:var(--ink);font:15.5px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.disp{font-family:"Big Shoulders Display",Archivo,sans-serif;font-weight:800;letter-spacing:.005em}
+
+/* Top bar: white ice, the blue line under it */
+.top{position:sticky;top:0;z-index:5;background:var(--ice);border-bottom:1px solid var(--line)}
+.top nav{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px);display:flex;align-items:center;gap:26px;min-height:58px;flex-wrap:wrap}
+.mark{font-size:26px;font-weight:900;text-decoration:none;display:flex;align-items:center;gap:8px}
+.mark i{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--ice),0 0 0 5px var(--red)}
+.top a.n{text-decoration:none;font-weight:600;color:var(--ink-2);padding:17px 0;position:relative}
+.top a.n:hover{color:var(--ink)}
+.top a.n[aria-current]{color:var(--ink)}
+.top a.n[aria-current]::after{content:"";position:absolute;left:50%;bottom:0;width:100%;height:2px;margin:0;left:0;background:var(--ink)}
+.me{margin-left:auto;display:flex;align-items:center;gap:10px;font-weight:600}
+.me b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--glass);color:var(--ink);font-size:12px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:22px max(3vw,14px) 60px}
+.lg{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;color:var(--ink-2);font-size:14px}
+.lg strong{color:var(--ink);font-size:15px}
+.ltabs{display:flex;gap:2px;overflow-x:auto;margin:10px 0 0;border-bottom:1px solid var(--line);scrollbar-width:none}
+.ltabs a{flex:none;text-decoration:none;padding:10px 14px;font-weight:600;color:var(--ink-2);border-bottom:3px solid transparent;margin-bottom:-1px}
+.ltabs a:hover{color:var(--ink)}
+.ltabs a.on{color:var(--ink);border-color:var(--ink)}
+
+/* Centre ice: the matchup */
+.ice{margin:22px 0 0;display:grid;grid-template-columns:auto minmax(20px,1fr) 160px minmax(20px,1fr) auto;align-items:stretch;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--ice)}
+.bl{border-left:3px solid color-mix(in srgb,var(--blue-fill) 22%,transparent)}.bl.rt{border-left:0;border-right:3px solid color-mix(in srgb,var(--blue-fill) 22%,transparent)}
+.mid{display:grid;place-items:center;background:linear-gradient(90deg,transparent calc(50% - 1.5px),color-mix(in srgb,var(--red) 30%,transparent) 0 calc(50% + 1.5px),transparent 0)}
+.side{padding:28px 30px;display:flex;flex-direction:column;gap:4px}
+.side.r{align-items:flex-end;text-align:right}
+.tn{font-size:clamp(28px,3.4vw,44px);line-height:1;font-weight:900}
+.mgr{color:var(--ink-2);font-size:14px}
+.sc{font-size:clamp(56px,7.5vw,96px);line-height:.9;font-weight:900;margin-top:10px}
+.sc.lead{color:var(--ink)}.sc.trail{color:var(--ink-2)}
+.proj{font-size:14px;color:var(--ink-2)}
+.dot{width:132px;height:132px;border-radius:50%;border:3px solid color-mix(in srgb,var(--blue-fill) 22%,transparent);background:var(--ice);display:grid;place-items:center;text-align:center;line-height:1.15;font-size:13px;color:var(--ink-2)}
+.dot b{display:block;font-family:"Big Shoulders Display";font-size:30px;color:var(--ink);font-weight:900}
+.wins{display:flex;gap:28px;flex-wrap:wrap;margin:14px 2px 0;font-size:14px;color:var(--ink-2)}
+.wins b{color:var(--ink)}
+.bar{height:6px;border-radius:3px;background:var(--glass);flex:1 1 220px;align-self:center;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue-fill)}
+
+/* Lineup */
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:34px 0 12px}
+.hd h2{font-size:34px;line-height:1;margin:0 auto 0 0;font-weight:900}
+.day{display:flex;align-items:center;border:1px solid var(--line);border-radius:6px}
+.day button{background:none;border:0;min-width:40px;min-height:40px;cursor:pointer;font-size:18px}
+.day span{padding:0 10px;font-weight:700}
+.btn{min-height:40px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--ice);font-weight:650;cursor:pointer}
+.btn:hover{border-color:var(--ink-3)}
+.btn.go{background:var(--blue-fill);border-color:var(--blue-fill);color:#fff}
+.t{width:100%;border-collapse:collapse}
+.t th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-3);padding:6px 10px;border-bottom:2px solid var(--ink)}
+.t td{padding:0 10px;border-bottom:1px solid var(--line);height:58px}
+.t .r{text-align:right}
+.t tr.grp td{height:auto;padding:16px 10px 6px;border-bottom:0;font-weight:700;color:var(--ink-2);font-size:13px}
+.slot{width:64px;font-family:"Big Shoulders Display";font-weight:900;font-size:24px}
+.slot{color:var(--ink-2)}
+.pl{display:flex;align-items:center;gap:12px;text-decoration:none}
+.jr{flex:none;width:38px;height:42px;display:grid;place-items:center;border-radius:3px;font-family:"Big Shoulders Display";font-weight:800;font-size:18px;color:var(--ink);background:var(--boards);border-bottom:3px solid var(--t1)}
+.pl .nm{font-family:"Big Shoulders Display";font-weight:800;font-size:21px;line-height:1}
+.pl small{display:block;color:var(--ink-2);font-size:13px;margin-top:2px}
+.pl:hover .nm{text-decoration:underline;text-underline-offset:3px}
+.gm{color:var(--ink-2);font-size:14px;white-space:nowrap}
+.gm.live{color:var(--ink);font-weight:600}.gm.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:1px}
+.gm.none{color:var(--ink-3)}
+.pts{font-family:"Big Shoulders Display";font-weight:800;font-size:22px}
+.pts.zero{color:var(--ink-3)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px;margin-left:6px;vertical-align:2px}
+.tag.dtd{background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold)}
+.mv{min-height:36px;min-width:76px;border:1px solid var(--line);border-radius:6px;background:var(--ice);padding:0 12px;font-weight:650;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.mv:hover{border-color:var(--ink-3)}.mv[aria-expanded=true]{background:var(--ink);color:var(--ice);border-color:var(--ink)}
+.mv i{width:0;height:0;border:4px solid transparent;border-top:5px solid currentColor;margin-top:4px}
+.gm-m{display:none}
+tr.moving td{background:var(--boards)}
+tr.flash td{animation:fl 1.2s ease-out}@keyframes fl{from{background:color-mix(in srgb,var(--blue-fill) 14%,transparent)}}
+.pop{position:absolute;z-index:20;width:320px;background:var(--ice);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px -12px rgb(14 33 72 / .35);padding:6px}
+.pop[hidden]{display:none}
+.pop h3{margin:6px 10px 8px;font-size:14px;font-weight:600;color:var(--ink-2)}.pop h3 b{color:var(--ink)}
+.pop button.opt{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:46px;padding:4px 10px;background:none;border:0;border-radius:6px;text-align:left;cursor:pointer}
+.pop button.opt:hover,.pop button.opt:focus-visible{background:var(--boards);outline:none}
+.pop .os{font-family:"Big Shoulders Display";font-weight:900;font-size:20px;color:var(--ink-2)}
+.pop .on{font-size:14px}.pop .on small{display:block;color:var(--ink-3);font-size:12px}
+.pop .act{font-size:13px;font-weight:650;color:var(--blue)}
+.pop .none{padding:10px;color:var(--ink-2);font-size:14px}
+.unsaved{font-size:13px;color:var(--ink-2)}
+.scrim{display:none}
+.sample{color:var(--ink-3);font-size:13px;margin-top:14px}
+
+/* Player page: card front + card back */
+.pp{display:grid;grid-template-columns:300px minmax(0,1fr);gap:40px;margin-top:22px;align-items:start}
+.card{aspect-ratio:2.5/3.5;border-radius:14px;padding:8px;background:var(--glass);position:relative;box-shadow:0 1px 0 var(--line)}
+.card .in{height:100%;border-radius:6px;background:var(--ice);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.card .art{flex:1;background:linear-gradient(160deg,var(--boards),var(--glass));display:grid;place-items:center;position:relative}
+.card .art svg{width:76%;height:auto}
+.card .flag{position:absolute;right:-8px;bottom:62px;background:var(--ink);color:var(--ice);font-family:"Big Shoulders Display";font-weight:900;font-size:22px;padding:4px 16px 4px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%)}
+.card .nb{background:var(--ice);color:var(--ink);padding:10px 14px 12px;border-top:4px solid var(--t1)}
+.card .nb b{display:block;font-family:"Big Shoulders Display";font-weight:900;font-size:34px;line-height:.95}
+.card .nb span{font-size:13px;color:var(--ink-2)}
+.back h1{font-size:clamp(40px,5vw,60px);line-height:1;margin:0;font-weight:900}
+.back .sub{color:var(--ink-2);margin:6px 0 20px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.figs div{padding:12px 14px 14px 0}
+.figs b{display:block;font-family:"Big Shoulders Display";font-weight:900;font-size:clamp(32px,3.6vw,44px);line-height:1}
+.figs span{font-size:13px;color:var(--ink-2)}
+.figs .up{color:var(--win);font-weight:600}
+.ptabs{display:flex;gap:2px;margin:26px 0 8px;overflow-x:auto}
+.ptabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font-weight:600;color:var(--ink-2);cursor:pointer;min-height:44px}
+.ptabs button.on{color:var(--ink);border-color:var(--ink)}
+.t.cb td{height:40px}
+.t.cb tr.now td{font-weight:700;background:var(--boards)}
+
+.ld{color:var(--gold);font-weight:800}
+.scroll{overflow-x:auto}
+.view{display:none}.view.on{display:block}
+
+@media(max-width:860px){.pp{grid-template-columns:minmax(0,1fr)}.card{max-width:280px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .ice{grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);border-radius:20px}
+  .bl{display:none}.dot{display:none}.mid{background:color-mix(in srgb,var(--red) 30%,transparent)}.side{padding:18px 16px}
+  .t .hide{display:none}.gm-m{display:block}
+  .pop{position:fixed;left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto;border-radius:14px;padding:8px}
+  .scrim{position:fixed;inset:0;background:rgb(14 33 72 / .35);z-index:19}.scrim.on{display:block}.slot{width:44px;font-size:20px}.top nav{gap:16px}.me span{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sc{animation:lamp .9s ease-out both}
+  @keyframes lamp{from{opacity:0;transform:translateY(8px)}}
+}
+</style>
+</head>
+<body>
+<header class="top"><nav>
+  <a class="mark disp" href="#my-team"><i></i>Rink Lab</a>
+  <a class="n" href="#player">Players</a>
+  <a class="n" href="#my-team">Teams</a>
+  <a class="n" href="#my-team" aria-current="page">Leagues</a>
+  <span class="me"><b>MD</b><span>Mig</span></span>
+</nav></header>
+
+<main class="wrap">
+  <div class="lg"><strong>Boys of Winter</strong> 2026-27 season, week 8 of 22 <span>Points league, 10 teams</span></div>
+  <nav class="ltabs" aria-label="League">
+    <a id="t-team" href="#my-team">My team</a><a href="#my-team">Scoreboard</a><a href="#my-team">Standings</a><a href="#my-team">Games this week</a><a id="t-pl" href="#player">Players</a><a href="#my-team">Trades</a><a href="#my-team">Waivers</a><a href="#my-team">Settings</a>
+  </nav>
+
+  <section class="view" id="v-my-team">
+    <div class="ice" aria-label="This week's matchup">
+      <div class="side l"><span class="tn disp">Mig's Team</span><span class="mgr">Mig, 6-1-0, 2nd</span><span class="sc lead disp">147.5</span><span class="proj">Projected 262.0, 23 games left</span></div>
+      <span class="bl"></span><div class="mid"><div class="dot"><span>Week 8<b>Fri</b>3 days left</span></div></div><span class="bl rt"></span>
+      <div class="side r"><span class="tn disp">Shelf Life</span><span class="mgr">Alex, 5-2-0, 4th</span><span class="sc trail disp">131.0</span><span class="proj">Projected 249.5, 21 games left</span></div>
+    </div>
+    <div class="wins"><span>Win chance <b>64%</b></span><span class="bar"><i style="width:64%"></i></span><span>Light night tonight: <b>6 NHL games</b></span></div>
+
+    <div class="hd">
+      <h2 class="disp">Lineup</h2>
+      <div class="day"><button aria-label="Previous day">‹</button><span>Fri, Nov 27</span><button aria-label="Next day">›</button></div>
+      <button class="btn">Start active players</button>
+      <button class="btn">Auto-set week</button>
+      <span class="unsaved" id="unsaved" hidden>Unsaved changes</span>
+      <button class="btn go">Save lineup</button>
+    </div>
+    <div class="scroll">
+      <table class="t" id="lineup">
+        <thead><tr><th>Slot</th><th>Player</th><th class="hide">Tonight</th><th class="r">Fan pts</th><th class="r"><span class="hide">Move</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="sample">Sample league and numbers, to show the look.</p>
+  </section>
+
+  <section class="view" id="v-player">
+    <div class="pp">
+      <div class="card" style="--t1:#af1e2d;--t2:#192168">
+        <div class="in">
+          <div class="art"><svg viewBox="0 0 200 190" aria-hidden="true"><path d="M60 10 L80 4 Q100 22 120 4 L140 10 L196 46 L178 92 L152 80 L152 186 L48 186 L48 80 L22 92 L4 46 Z" fill="#af1e2d"/><path d="M48 128 H152 V146 H48 Z" fill="#192168"/><path d="M48 138 H152" stroke="#fff" stroke-width="3"/><text x="100" y="112" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="64" fill="#fff">48</text></svg></div>
+          <span class="flag">D</span>
+          <div class="nb"><b>Lane Hutson</b><span>Montréal Canadiens, shoots left</span></div>
+        </div>
+      </div>
+      <div class="back">
+        <h1 class="disp">Lane Hutson</h1>
+        <p class="sub">Defence, 22, on Mig's Team since the draft (round 2)</p>
+        <div class="figs">
+          <div><b>3.42</b><span>Fan pts per game</span></div>
+          <div><b>27</b><span>Points in 24 games</span></div>
+          <div><b>23:41</b><span>Time on ice</span></div>
+          <div><b>4.10</b><span class="up">Last 14 days, up 0.68</span></div>
+        </div>
+        <div class="ptabs" role="tablist"><button class="on">Career</button><button>Game log</button><button>Splits</button><button>Shot map</button><button>News</button></div>
+        <div class="scroll">
+          <table class="t cb"><thead><tr><th>Season</th><th>Team</th><th class="r">GP</th><th class="r">G</th><th class="r">A</th><th class="r">PTS</th><th class="r">PPP</th><th class="r">SOG</th><th class="r">BLK</th><th class="r">FP/G</th></tr></thead>
+          <tbody id="career"></tbody></table>
+        </div>
+        <p class="sample">Sample numbers. Gold marks a league-best mark among defencemen.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="scrim" id="scrim"></div>
+<div class="pop" id="pop" role="dialog" aria-modal="false" hidden></div>
+
+<script>
+{
+const T={MTL:["#af1e2d","#192168"],TOR:["#00205b","#ffffff"],MIN:["#154734","#a6192e"],TBL:["#002868","#ffffff"],COL:["#6f263d","#236192"],EDM:["#041e42","#ff4c00"],BUF:["#003087","#ffb81c"],VGK:["#333f42","#b4975a"],NYR:["#0038a8","#ce1126"]};
+const P={
+ suz:["Nick Suzuki","MTL",14,"C","vs BOS, 2nd 11:42","live",4.5],
+ mat:["Auston Matthews","TOR",34,"C","vs PHI, 7:00 PM","",0],
+ kap:["Kirill Kaprizov","MIN",97,"LW","at CHI, 8:00 PM","",0],
+ sla:["Juraj Slafkovsky","MTL",20,"LW/RW","vs BOS, 2nd 11:42","live",2.0],
+ cau:["Cole Caufield","MTL",13,"RW","vs BOS, 2nd 11:42","live",6.4,"DTD"],
+ kuc:["Nikita Kucherov","TBL",86,"RW/C","No game","none",0],
+ hut:["Lane Hutson","MTL",48,"D","vs BOS, 2nd 11:42","live",3.5],
+ mak:["Cale Makar","COL",8,"D","vs SEA, 9:00 PM","",0],
+ bou:["Evan Bouchard","EDM",2,"D","No game","none",0],
+ dah:["Rasmus Dahlin","BUF",26,"D","at NJD, 7:00 PM","",0],
+ eic:["Jack Eichel","VGK",9,"C","vs LAK, 10:00 PM","",0],
+ mon:["Sam Montembeault","MTL",35,"G","vs BOS, 2nd 11:42","live",3.0],
+ she:["Igor Shesterkin","NYR",31,"G","Not starting","none",0],
+ mcd:["Connor McDavid","EDM",97,"C","vs UTA, 9:30 PM","",0],
+ laf:["Alexis Lafrenière","NYR",13,"LW/RW","vs NYI, 7:00 PM","",0],
+};
+const L=[["C","suz"],["C","mat"],["LW","kap"],["LW","sla"],["RW","cau"],["RW","kuc"],["D","hut"],["D","mak"],["D","bou"],["D","dah"],["UTIL","eic"],["G","mon"],["G","she"],["BN","mcd"],["BN","laf"]];
+const G={C:"Forwards",LW:"Forwards",RW:"Forwards",UTIL:"Utility",D:"Defence",G:"Goalies",BN:"Bench"};
+const fits=(id,slot)=>{if(!id||slot==="BN")return true;const ps=P[id][3].split("/");return slot==="UTIL"?!ps.includes("G"):ps.includes(slot)};
+const tb=document.querySelector("#lineup tbody"),pop=document.getElementById("pop"),scrim=document.getElementById("scrim");
+let open=-1,flash=[];
+const esc=v=>String(v);
+function draw(){let g="";tb.innerHTML=L.map(([slot,id],i)=>{
+  let h="";if(G[slot]!==g){g=G[slot];h=`<tr class="grp"><td colspan="5">${g}</td></tr>`}
+  if(!id)return h+`<tr data-i="${i}"><td class="slot">${slot}</td><td class="gm none" colspan="3">Empty</td><td class="r"><button class="mv" data-i="${i}" disabled>Move <i></i></button></td></tr>`;
+  const [nm,tm,no,pos,gm,st,pts,tag]=P[id],c1=T[tm][0];
+  return h+`<tr data-i="${i}" class="${flash.includes(i)?"flash":""} ${open===i?"moving":""}"><td class="slot">${slot}</td>
+   <td><a class="pl" href="#player"><span class="jr" style="--t1:${c1}">${no}</span><span><span class="nm">${nm}</span>${tag?`<span class="tag dtd">Day to day</span>`:""}<small>${pos}, ${tm}<span class="gm-m">${gm}</span></small></span></a></td>
+   <td class="gm hide ${st}">${gm}</td>
+   <td class="r pts ${pts?"":"zero"}">${pts?pts.toFixed(1):"0.0"}</td>
+   <td class="r"><button class="mv" data-i="${i}" aria-haspopup="dialog" aria-expanded="${open===i}">Move <i></i></button></td></tr>`}).join("");flash=[]}
+function close(f){if(open<0)return;const i=open;open=-1;pop.hidden=true;scrim.classList.remove("on");draw();if(f)tb.querySelector(`.mv[data-i="${i}"]`)?.focus()}
+function openMove(i,btn){open=i;draw();const id=L[i][1],from=L[i][0];
+  const opts=L.map(([slot,oid],j)=>({slot,oid,j})).filter(o=>o.j!==i&&fits(id,o.slot)&&fits(o.oid,from)&&!(o.slot==="BN"&&from==="BN"));
+  const seen=new Set(),list=opts.filter(o=>{if(o.oid)return true;const k=o.slot;if(seen.has(k))return false;seen.add(k);return true});
+  if(from!=="BN"&&!list.some(o=>o.slot==="BN"))list.push({slot:"BN",oid:null,j:-1});
+  pop.innerHTML=`<h3>Move <b>${P[id][0]}</b> from ${from==="BN"?"the bench":from}</h3>`+(list.length?list.map(o=>`<button class="opt" data-j="${o.j}" data-s="${o.slot}"><span class="os">${o.slot==="BN"?"Bench":o.slot}</span><span class="on">${o.oid?P[o.oid][0]+`<small>${P[o.oid][4]}</small>`:"Empty"}</span><span class="act">${o.oid?"Swap":"Move here"}</span></button>`).join(""):`<p class="none">No open slot fits a ${P[id][3]}.</p>`);
+  pop.hidden=false;const b=tb.querySelector(`.mv[data-i="${i}"]`).getBoundingClientRect();
+  pop.style.top=(scrollY+b.bottom+6)+"px";pop.style.left=Math.max(8,scrollX+b.right-320)+"px";
+  scrim.classList.add("on");pop.querySelector("button")?.focus()}
+tb.addEventListener("click",e=>{const b=e.target.closest(".mv");if(!b)return;const i=+b.dataset.i;open===i?close(true):openMove(i,b)});
+pop.addEventListener("click",e=>{const o=e.target.closest(".opt");if(!o)return;const i=open,j=+o.dataset.j;
+  if(j<0){const id=L[i][1];L[i][1]=null;L.push(["BN",id]);flash=[i,L.length-1]}
+  else{const t=L[j][1];L[j][1]=L[i][1];L[i][1]=t;flash=[i,j]}
+  for(let k=L.length-1;k>=0;k--)if(L[k][0]==="BN"&&!L[k][1])L.splice(k,1);
+  open=-1;pop.hidden=true;scrim.classList.remove("on");document.getElementById("unsaved").hidden=false;draw()});
+scrim.addEventListener("click",()=>close(false));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close(true)});
+document.addEventListener("click",e=>{if(open>=0&&!pop.contains(e.target)&&!e.target.closest(".mv"))close(false)});
+draw();
+const car=[["2023-24","MTL",2,0,0,0,0,3,1,"0.95"],["2024-25","MTL",82,6,60,66,24,129,76,"2.71"],["2025-26","MTL",82,11,70,81,31,171,88,"3.18"],["2026-27","MTL",24,4,23,27,10,58,19,"3.42"]];
+document.getElementById("career").innerHTML=car.map((c,i)=>`<tr class="${i===3?"now":""}">${c.map((v,j)=>`<td class="${j>1?"r":""} ${(i===2&&j===5)?"ld":""}">${v}</td>`).join("")}</tr>`).join("");
+const show=()=>{const h=location.hash==="#player"?"player":"my-team";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+h));document.getElementById("t-team").classList.toggle("on",h==="my-team");document.getElementById("t-pl").classList.toggle("on",h==="player");scrollTo(0,0)};
+addEventListener("hashchange",show);show();
+}
+</script>
+</body>
+</html>

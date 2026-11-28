@@ -36,7 +36,7 @@ Last updated: 2026-11-28 (plan reordered: features and polish before hosting).
 - League activity log for every move
 
 **Design and development**
-- "Game night" design: sportsbook-style look with pill navigation and tabs, a league bar, a matchup hero and a mobile header; the `rink-lab-design` skill documents it
+- "Card set" design (2026-11-28): white ice and ink, Big Shoulders + Archivo, matchup as centre ice, jersey chips, a Move popup for lineup moves and a player card hero; rules in docs/DESIGN.md
 - Sandbox mode: a separate `nhl_sandbox` database with fake managers and leagues at every stage, an account switcher, and a toggle that lets opted-in visitors of the shared site use it (see OPERATIONS.md)
 
 ## Known gaps

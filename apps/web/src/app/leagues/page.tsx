@@ -18,18 +18,18 @@ export default async function LeaguesPage() {
         {leagues.length === 0 ? (
           <p className="text-sm text-[var(--ink-2)]">You&apos;re not in a league yet. Create one below, or open an invite link a friend sent you.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-x-8 sm:grid-cols-2">
             {leagues.map((l) => (
               <li key={l.id}>
                 <div className={`${cardCls} flex h-full flex-col gap-3`}>
                   <Link href={`/leagues/${l.id}`} className="group">
-                    <div className="font-medium group-hover:text-[var(--blue)] group-hover:underline">{l.name}</div>
+                    <div className="sub-title group-hover:underline">{l.name}</div>
                     <div className="text-sm text-[var(--ink-2)]">
-                      {seasonLabel(l.season)} · {l.teams}/{l.maxTeams} teams{l.role === "commissioner" ? " · Commissioner" : ""}
+                      {seasonLabel(l.season)} season, {l.teams} of {l.maxTeams} teams{l.role === "commissioner" ? ", you run it" : ""}
                     </div>
                   </Link>
                   <div className="mt-auto flex flex-wrap gap-2">
-                    {l.myTeam && <Link href={`/leagues/${l.id}/teams/${l.myTeam.id}`} className="btn btn-primary btn-sm">My team</Link>}
+                    {l.myTeam && <Link href={`/leagues/${l.id}/teams/${l.myTeam.id}`} className="btn btn-sm">My team</Link>}
                     <Link href={`/leagues/${l.id}/standings`} className="btn btn-sm">Standings</Link>
                   </div>
                 </div>

@@ -31,7 +31,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <Shell>
       <p className="text-sm text-[var(--ink-2)]">{preview.commissioner ?? "A friend"} invited you to join</p>
-      <h1 className="text-2xl font-semibold tracking-tight">{preview.leagueName}</h1>
+      <h1 className="page-title">{preview.leagueName}</h1>
       <p className="mb-5 text-sm text-[var(--ink-2)]">{seasonLabel(preview.season)} · {preview.teams}/{preview.maxTeams} teams</p>
       {problem ? (
         <p>{problem}</p>

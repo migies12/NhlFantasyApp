@@ -13,12 +13,12 @@ export function ScoringFields({ value, onChange, inputClassName }: { value: (k: 
             {section.stats.map((k) => {
               const untracked = NOT_TRACKED_YET.has(k);
               return (
-                <label key={k} className={`flex items-center justify-between gap-3 rounded-xl px-2.5 py-1 text-sm ${untracked ? "text-[var(--ink-2)]" : ""} ${Number(value(k)) ? "bg-[var(--blue-soft)] font-semibold" : "hover:bg-[var(--boards)]"}`} title={untracked ? "Not tracked yet, so it scores 0 for now" : undefined}>
+                <label key={k} className={`flex items-center justify-between gap-3 border-b border-[var(--line)] px-1 py-1 text-[15px] ${untracked ? "text-[var(--ink-2)]" : ""} ${Number(value(k)) ? "font-semibold" : "text-[var(--ink-2)] hover:bg-[var(--boards)]"}`} title={untracked ? "Not tracked yet, so it scores 0 for now" : undefined}>
                   <span>
                     {SCORABLE_STATS[k]}
                     {untracked && <span className="ml-1 text-xs">(not tracked yet)</span>}
                   </span>
-                  <input type="number" step="0.05" value={value(k)} placeholder="0" onChange={(e) => onChange(k, e.target.value)} className={`${inputClassName} num w-24 text-right font-display text-base font-extrabold`} />
+                  <input type="number" step="0.05" value={value(k)} placeholder="0" onChange={(e) => onChange(k, e.target.value)} className={`${inputClassName} num w-24 text-right font-semibold`} />
                 </label>
               );
             })}

@@ -106,7 +106,7 @@ function StatusBar({ state, offset, busy, onControl }: { state: DraftState; offs
   const cur = state.currentPick;
   const urgent = remaining !== null && remaining < 10_000;
   return (
-    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "border-[var(--blue-fill)]" : ""}`}>
+    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "panel-hot" : ""}`}>
       <div className="flex-1">
         {d.status === "complete" ? (
           <p className="font-semibold">The draft is complete. Rosters are set and the season is live.</p>
@@ -121,7 +121,7 @@ function StatusBar({ state, offset, busy, onControl }: { state: DraftState; offs
         )}
       </div>
       {d.status === "in_progress" && (
-        <div className={`num text-3xl font-semibold ${urgent ? "text-red-600 dark:text-red-400" : ""}`} aria-live="polite">
+        <div className={`num font-display text-[44px] font-black leading-none ${urgent ? "text-[var(--red)]" : ""}`} aria-live="polite">
           {remaining === null ? "No clock" : fmtClock(remaining)}
         </div>
       )}
@@ -260,7 +260,7 @@ function DraftBoard({ state }: { state: DraftState }) {
                     const p = inRound.find((x) => x.originalTeamId === t.id);
                     const current = p && state.currentPick?.overall === p.overall;
                     return (
-                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded bg-[var(--blue-fill)]/15" : ""}`}>
+                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded-[3px] bg-[var(--boards)] outline-2 -outline-offset-2 outline-[var(--ink)]" : ""}`}>
                         {p?.playerName ? (
                           <span title={p.auto ? "Autopick" : ""}>
                             <span className="block truncate">{p.playerName}</span>
@@ -345,7 +345,7 @@ function DraftSetup({ state, base, onSaved, onStart, busy, error }: { state: Dra
       <div>
         <div className="mb-2 flex items-center gap-3">
           <span className="text-sm font-medium">Draft order (round 1)</span>
-          <button type="button" onClick={async () => { if (await save("random")) location.reload(); }} className="text-xs underline">Randomize</button>
+          <button type="button" onClick={async () => { if (await save("random")) location.reload(); }} className="link text-[13px] font-semibold">Randomize</button>
         </div>
         <ol className="space-y-1 text-sm">
           {order.map((id, i) => (

@@ -74,8 +74,8 @@ export function ProfileEditor({ profile, nhlTeams }: { profile: PublicProfile; n
                 className={`h-7 w-7 rounded-full ${accent === c.value ? "ring-2 ring-offset-2 ring-[var(--ink)]" : ""}`}
               />
             ))}
-            <input type="color" value={accent || "#0b5cad"} onChange={(e) => setAccent(e.target.value)} aria-label="Custom color" className="h-7 w-9 cursor-pointer rounded border border-[var(--line)] bg-transparent" />
-            {accent && <button type="button" onClick={() => setAccent("")} className="text-xs underline">None</button>}
+            <input type="color" value={accent || "#0b5cad"} onChange={(e) => setAccent(e.target.value)} aria-label="Custom color" className="h-7 w-9 cursor-pointer rounded-[3px] border border-[var(--line)] bg-transparent" />
+            {accent && <button type="button" onClick={() => setAccent("")} className="link text-[13px] font-semibold">None</button>}
           </div>
         </fieldset>
         <div className="flex items-center gap-3">
@@ -85,7 +85,7 @@ export function ProfileEditor({ profile, nhlTeams }: { profile: PublicProfile; n
         <FormError error={error} />
       </div>
       <div>
-        <p className="mb-2 text-xs uppercase tracking-wide text-[var(--ink-2)]">How others see you</p>
+        <p className="mb-2 text-[13px] font-semibold text-[var(--ink-2)]">How others see you</p>
         <div className={cardCls} style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
           <div className="flex items-center gap-3">
             <Avatar name={name || "?"} src={image} accent={accent || null} size={48} />

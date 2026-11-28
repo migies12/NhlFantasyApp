@@ -11,7 +11,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const mode = sp.mode === "sign-up" ? "sign-up" : "sign-in";
   return (
     <div className="mx-auto max-w-sm pt-6">
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">{mode === "sign-in" ? "Sign in" : "Create your account"}</h1>
+      <h1 className="mb-1 page-title">{mode === "sign-in" ? "Sign in" : "Create your account"}</h1>
       <p className="mb-5 text-sm text-[var(--ink-2)]">
         {mode === "sign-in" ? "Welcome back." : "You need an account to create or join a league."}
       </p>

@@ -11,7 +11,7 @@ export function ImagePicker({ uploadUrl, hasImage, onChange, label }: { uploadUr
   return (
     <div className="space-y-1">
       <div className="flex gap-2 text-sm">
-        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="underline disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="btn btn-sm">
           {busy ? "Uploading…" : hasImage ? `Change ${label}` : `Upload ${label}`}
         </button>
         {hasImage && (

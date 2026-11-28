@@ -10,6 +10,7 @@ Read these before starting work:
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is built, what is missing and the order we plan to build it
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): running locally, data refresh, the live server and deploys
 - [docs/POLISH.md](docs/POLISH.md): running list of small bugs and UX polish, fixed in batches
+- [docs/DESIGN.md](docs/DESIGN.md): the "Card set" design rules. **Every UI change follows docs/DESIGN.md.**
 
 `AGENTS.md` points here so every coding agent reads the same rules.
 
@@ -75,6 +76,7 @@ with the same warning.)
 - Credit MoneyPuck wherever their data is shown. Don't scrape them; we need their permission first.
 - Be polite to the NHL API (the client already rate limits at 250 ms and retries).
 - Write user-facing copy in plain language.
+- Every UI change follows [docs/DESIGN.md](docs/DESIGN.md) (tokens and shared classes in `apps/web/src/app/globals.css`; mock-up in `docs/design/card-set-preview.html`).
 
 ## Shared machine rules
 

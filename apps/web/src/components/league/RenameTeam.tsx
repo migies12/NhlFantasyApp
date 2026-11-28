@@ -20,7 +20,7 @@ export function RenameTeam({ leagueId, teamId, name }: { leagueId: string; teamI
   return (
     <form action={action} className="flex items-center gap-2">
       <input name="name" defaultValue={name} required maxLength={60} autoFocus className={`${inputCls} max-w-56`} />
-      <button disabled={pending} className="text-xs underline">Save</button>
+      <button disabled={pending} className="link text-[13px] font-semibold">Save</button>
       <button type="button" onClick={() => setEditing(false)} className="text-xs text-[var(--ink-2)] underline">Cancel</button>
       <FormError error={state && !state.ok ? state.error : null} />
     </form>
