@@ -143,7 +143,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
-      <div className="max-w-[280px] lg:sticky lg:top-24 lg:max-w-none">
+      <div className="max-w-[220px] sm:max-w-[280px] lg:sticky lg:top-24 lg:max-w-none">
         <PlayerCard
           name={fullName}
           number={p.players.sweaterNumber}

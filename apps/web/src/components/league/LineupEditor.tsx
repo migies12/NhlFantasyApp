@@ -250,8 +250,13 @@ function MovePopup({ player, from, options, anchor, onPick, onClose }: { player:
     return () => window.removeEventListener("resize", place);
   }, [anchor]);
 
+  // Focus the first option once the popup is placed (it is hidden until then, and hidden things can't take focus).
+  const placed = pos != null;
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>("button.opt")?.focus();
+    if (placed) ref.current?.querySelector<HTMLButtonElement>("button.opt")?.focus();
+  }, [placed]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
