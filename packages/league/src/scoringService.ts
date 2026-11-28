@@ -14,6 +14,8 @@ import { addDaysIso, effectivePlayoffTeams } from "./schedule";
 import { computeStandings, type FinalMatchup, type StandingRow } from "./standings";
 import { lineupFor, nhlToday } from "./lineupService";
 import { scoringForDate } from "./scoring";
+import { rankedPlayerPool } from "./draftService";
+import { projectMatchup } from "./projection";
 import { scoringHistory, type AnyDb } from "./service";
 import { readSettings, type LeagueSettings, type RosterSlot } from "./settings";
 import { goalieStatLine, skaterStatLine } from "./statLines";
@@ -106,6 +108,26 @@ export async function teamDays(db: AnyDb, leagueId: string, teamIds: string[], f
 }
 
 const sumDays = (m: Map<string, { points: number }> | undefined) => round2([...(m?.values() ?? [])].reduce((a, b) => a + b.points, 0));
+
+/**
+ * Games still to play this week from active slots (today's unstarted games onward), per player,
+ * using each day's saved lineup (or the carried-over one). Expected points come from points per game.
+ */
+async function remainingGames(db: AnyDb, teamId: string, w: { start: string; end: string }, settings: LeagueSettings, today: string, now: Date) {
+  const perPlayer = new Map<number, number>();
+  for (let x = today < w.start ? w.start : today; x <= w.end; x = addDaysIso(x, 1)) {
+    const lu = await lineupFor(db, teamId, x, settings.roster, now);
+    for (const r of lu.rows) if (isActiveSlot(r.slot) && r.game && !r.game.started) perPlayer.set(r.playerId, (perPlayer.get(r.playerId) ?? 0) + 1);
+  }
+  return perPlayer;
+}
+
+const expected = (left: Map<number, number>, ppg: Map<number, number>) => [...left.entries()].flatMap(([id, n]) => Array<number>(n).fill(ppg.get(id) ?? 0));
+
+/** Points per game with this league's scoring, for projections. */
+async function ppgMap(db: AnyDb, leagueId: string, now: Date) {
+  return new Map((await rankedPlayerPool(db, leagueId, now)).map((p) => [p.playerId, p.fptsPerGame]));
+}
 
 /** Live week totals for every matchup of a week (also writes them onto the matchup rows). */
 export async function weekScores(db: AnyDb, leagueId: string, week: number, now = new Date()) {
@@ -218,6 +240,18 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
     return t ? { id: t.id, name: t.name, abbrev: t.abbrev, logoUrl: imageUrl(t.logoImageId), mine: t.managerUserId === userId } : null;
   };
   const w = allWeeks.find((x) => x.week === wk)!;
+  // Projections only for weeks still in play.
+  const proj = new Map<string, { projected: readonly [number, number]; winChance: number }>();
+  if (!w.finalizedAt && today <= w.end) {
+    const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
+    const settings = readSettings(l!.settings);
+    const ppg = await ppgMap(db, leagueId, now);
+    for (const m of ms) {
+      if (m.finalizedAt || !m.awayTeamId) continue;
+      const [a, b] = await Promise.all([remainingGames(db, m.homeTeamId, w, settings, today, now), remainingGames(db, m.awayTeamId, w, settings, today, now)]);
+      proj.set(m.id, projectMatchup({ current: m.homePoints ?? 0, remaining: expected(a, ppg) }, { current: m.awayPoints ?? 0, remaining: expected(b, ppg) }));
+    }
+  }
   return {
     today,
     week: { week: w.week, start: w.start, end: w.end, kind: w.kind, final: !!w.finalizedAt },
@@ -232,6 +266,8 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
       isTie: m.isTie,
       final: !!m.finalizedAt,
       kind: m.kind,
+      /** Projected finals [home, away] and the home team's win chance, while the week is in play. */
+      projection: proj.get(m.id) ?? null,
     })),
   };
 }
@@ -252,6 +288,7 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
   const teams = await teamsById(db, leagueId);
   const managers = await profilesFor(db, [...teams.values()].map((t) => t.managerUserId).filter((x): x is string => !!x));
   const [fresh] = await db.select().from(matchups).where(eq(matchups.id, matchupId));
+  const ppg = await ppgMap(db, leagueId, now);
 
   const side = async (teamId: string | null) => {
     if (!teamId) return null;
@@ -261,12 +298,8 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
     const dayPts = byDay.get(d)?.breakdown ?? [];
     const weekPts = new Map<number, number>();
     for (const v of byDay.values()) for (const b of v.breakdown as DayBreakdown[]) if (isActiveSlot(b.slot)) weekPts.set(b.playerId, round2((weekPts.get(b.playerId) ?? 0) + b.points));
-    // Games still to play this week from active slots (today's unstarted games onward).
-    let gamesLeft = 0;
-    for (let x = today < w.start ? w.start : today; x <= w.end; x = addDaysIso(x, 1)) {
-      const lu = await lineupFor(db, teamId, x, settings.roster, now);
-      gamesLeft += lu.rows.filter((r) => isActiveSlot(r.slot) && r.game && !r.game.started).length;
-    }
+    const left = w.finalizedAt ? new Map<number, number>() : await remainingGames(db, teamId, w, settings, today, now);
+    const gamesLeft = [...left.values()].reduce((a, b) => a + b, 0);
     const mgr = t.managerUserId ? managers.get(t.managerUserId) ?? null : null;
     return {
       id: t.id,
@@ -277,6 +310,7 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
       manager: mgr ? { name: mgr.name, imageUrl: mgr.imageUrl, accentColor: mgr.accentColor } : null,
       total: scored!.totals.get(teamId) ?? 0,
       gamesLeft,
+      expectedLeft: expected(left, ppg),
       daily: [...byDay.entries()].map(([day_, v]) => ({ day: day_, points: v.points })),
       players: rows.map((r) => ({
         playerId: r.playerId,
@@ -289,17 +323,33 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
         game: r.game,
         dayPoints: dayPts.find((b: DayBreakdown) => b.playerId === r.playerId)?.points ?? null,
         weekPoints: weekPts.get(r.playerId) ?? 0,
+        /** Games left this week in an active slot, and the points they're expected to add. */
+        gamesLeft: left.get(r.playerId) ?? 0,
+        projectedLeft: round2((left.get(r.playerId) ?? 0) * (ppg.get(r.playerId) ?? 0)),
+        fptsPerGame: ppg.get(r.playerId) ?? 0,
       })),
     };
   };
 
+  const home = await side(m.homeTeamId);
+  const away = await side(m.awayTeamId);
+  const median = !m.awayTeamId ? fresh?.awayPoints ?? null : null;
+  const projection =
+    fresh?.finalizedAt || !home
+      ? null
+      : projectMatchup(
+          { current: home.total, remaining: home.expectedLeft },
+          { current: away ? away.total : median ?? 0, remaining: away ? away.expectedLeft : [] },
+        );
   return {
     id: m.id,
     week: { week: w.week, start: w.start, end: w.end, kind: w.kind, final: !!w.finalizedAt },
+    /** Projected finals [home, away] and the home team's win chance; null once final. */
+    projection,
     day: d,
     today,
-    home: await side(m.homeTeamId),
-    away: await side(m.awayTeamId),
+    home,
+    away,
     vsMedian: !m.awayTeamId && settings.h2h.oddTeams === "median",
     medianPoints: !m.awayTeamId ? fresh?.awayPoints ?? null : null,
     winnerTeamId: fresh?.winnerTeamId ?? null,
