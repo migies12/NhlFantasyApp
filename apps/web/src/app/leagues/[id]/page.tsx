@@ -47,7 +47,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   return (
     <div className="max-w-5xl space-y-6">
       {champion && (
-        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--action)]`}>
+        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--blue-fill)]`}>
           <span className="text-2xl" aria-hidden>🏆</span>
           <span className="font-display text-lg font-bold">{champion.name} won the league</span>
         </Link>
@@ -56,8 +56,8 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
         const hp = myMatchup.homePoints, ap = myMatchup.awayPoints ?? 0;
         const live = !board.week.final && board.today >= board.week.start;
         return (
-          <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className="block rounded-[18px] border border-[var(--grid)] bg-gradient-to-b from-[var(--surface-2)] to-[var(--surface-1)] p-4 hover:border-[var(--text-muted)] sm:p-5">
-            <div className="flex items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+          <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className="block rounded-[18px] border border-[var(--line)] bg-gradient-to-b from-[var(--boards)] to-[var(--ice)] p-4 hover:border-[var(--ink-3)] sm:p-5">
+            <div className="flex items-center justify-between gap-2 text-sm text-[var(--ink-2)]">
               {board.week.final ? <span className="badge badge-soft">Final</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span className="badge badge-soft">Up next</span>}
               <span>Your {board.week.kind === "playoff" ? "playoff " : ""}matchup, week {board.week.week}</span>
             </div>
@@ -67,9 +67,9 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
                 <span className="truncate font-display text-xl font-bold">{myMatchup.home?.name}</span>
               </span>
               <span className="score flex items-center gap-2 text-4xl sm:text-5xl">
-                <span className={ap > hp ? "text-[var(--text-muted)]" : ""}>{hp.toFixed(1)}</span>
-                <span className="text-lg text-[var(--text-muted)]">–</span>
-                <span className={hp > ap ? "text-[var(--text-muted)]" : ""}>{myMatchup.awayPoints == null ? "–" : ap.toFixed(1)}</span>
+                <span className={ap > hp ? "text-[var(--ink-3)]" : ""}>{hp.toFixed(1)}</span>
+                <span className="text-lg text-[var(--ink-3)]">–</span>
+                <span className={hp > ap ? "text-[var(--ink-3)]" : ""}>{myMatchup.awayPoints == null ? "–" : ap.toFixed(1)}</span>
               </span>
               <span className="flex min-w-0 flex-row-reverse items-center gap-3 text-right">
                 {myMatchup.away && <TeamLogo name={myMatchup.away.name} abbrev={myMatchup.away.abbrev} src={myMatchup.away.logoUrl} size={44} />}
@@ -77,9 +77,9 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
               </span>
             </div>
             {myMatchup.projection && (
-              <p className="mt-2 text-center text-sm text-[var(--text-secondary)]">
-                Projected <span className="num font-semibold text-[var(--text-primary)]">{myMatchup.projection.projected[0].toFixed(1)} – {myMatchup.projection.projected[1].toFixed(1)}</span>
-                {" · "}win chance <span className="num font-semibold text-[var(--text-primary)]">{Math.round(100 * (myMatchup.home?.mine ? myMatchup.projection.winChance : 1 - myMatchup.projection.winChance))}%</span> for you
+              <p className="mt-2 text-center text-sm text-[var(--ink-2)]">
+                Projected <span className="num font-semibold text-[var(--ink)]">{myMatchup.projection.projected[0].toFixed(1)} – {myMatchup.projection.projected[1].toFixed(1)}</span>
+                {" · "}win chance <span className="num font-semibold text-[var(--ink)]">{Math.round(100 * (myMatchup.home?.mine ? myMatchup.projection.winChance : 1 - myMatchup.projection.winChance))}%</span> for you
               </p>
             )}
           </Link>
@@ -104,12 +104,12 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
           <ol className="space-y-2 text-sm">
             {teams.map((t, i) => (
               <li key={t.id} className="flex items-center gap-3">
-                <span className="num w-5 text-[var(--text-secondary)]">{i + 1}</span>
+                <span className="num w-5 text-[var(--ink-2)]">{i + 1}</span>
                 <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} accent={t.manager?.accentColor} size={36} />
                 <span className="min-w-0 flex-1">
                   <Link href={`/leagues/${id}/teams/${t.id}`} className="font-medium hover:underline">{t.name}</Link>
-                  {t.mine && <span className="ml-2 text-xs text-[var(--text-secondary)]">your team</span>}
-                  <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                  {t.mine && <span className="ml-2 text-xs text-[var(--ink-2)]">your team</span>}
+                  <span className="flex items-center gap-1.5 text-xs text-[var(--ink-2)]">
                     {t.manager && <Avatar name={t.manager.name} src={t.manager.imageUrl} accent={t.manager.accentColor} size={16} />}
                     <span className="truncate">
                       {t.managerName ?? "No manager"}
@@ -120,7 +120,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
               </li>
             ))}
             {Array.from({ length: league.settings.maxTeams - teams.length }, (_, i) => (
-              <li key={`open-${i}`} className="flex gap-3 text-[var(--text-secondary)]">
+              <li key={`open-${i}`} className="flex gap-3 text-[var(--ink-2)]">
                 <span className="num w-5">{teams.length + i + 1}</span><span>Open spot</span>
               </li>
             ))}
@@ -130,7 +130,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
         <section className={cardCls}>
           <h2 className="section-title mb-1">Scoring</h2>
-          <p className="mb-3 text-xs text-[var(--text-secondary)]">
+          <p className="mb-3 text-xs text-[var(--ink-2)]">
             In effect since {scoring?.effectiveFrom ?? "–"}
             {view.scoringVersions.length > 1 ? ` · ${view.scoringVersions.length} versions this season` : ""}
           </p>
@@ -141,7 +141,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
                 <div key={section.id}>
                   <h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
                   {set.length === 0 ? (
-                    <p className="text-sm text-[var(--text-secondary)]">Nothing scores yet.</p>
+                    <p className="text-sm text-[var(--ink-2)]">Nothing scores yet.</p>
                   ) : (
                     <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
                       {set.map((k) => (
@@ -168,15 +168,15 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
       <section className={cardCls}>
         <h2 className="section-title mb-1">Top skaters with this league&apos;s scoring</h2>
-        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date, every NHL skater. See the Players page for who&apos;s available.</p>
+        <p className="mb-3 text-xs text-[var(--ink-2)]">Season to date, every NHL skater. See the Players page for who&apos;s available.</p>
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
             <tr><th className="py-1 font-normal">#</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
           </thead>
           <tbody>
             {top.map((r) => (
-              <tr key={r.playerId} className="border-t border-[var(--grid)]">
-                <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
+              <tr key={r.playerId} className="border-t border-[var(--line)]">
+                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
                 <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
@@ -191,15 +191,15 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
 
       <section className={cardCls}>
         <h2 className="section-title mb-1">Top goalies with this league&apos;s scoring</h2>
-        <p className="mb-3 text-xs text-[var(--text-secondary)]">Season to date. Goalies score only on the goalie section of your scoring.</p>
+        <p className="mb-3 text-xs text-[var(--ink-2)]">Season to date. Goalies score only on the goalie section of your scoring.</p>
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
             <tr><th className="py-1 font-normal">#</th><th className="font-normal">Goalie</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">W</th><th className="text-right font-normal">SV%</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
           </thead>
           <tbody>
             {topGoalies.map((r) => (
-              <tr key={r.playerId} className="border-t border-[var(--grid)]">
-                <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
+              <tr key={r.playerId} className="border-t border-[var(--line)]">
+                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
                 <td>{r.team ?? "–"}</td>
                 <td className="num text-right">{r.gp}</td>

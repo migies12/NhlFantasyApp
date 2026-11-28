@@ -30,12 +30,12 @@ function Lineup({ side }: { side: Side }) {
                   <span className="whitespace-nowrap font-semibold">{p.name}</span>
                 </Link>
               </td>
-              <td className={`whitespace-nowrap text-sm ${p.game?.started && !["OFF", "FINAL"].includes(p.game.state) ? "font-semibold text-[var(--live)]" : "text-[var(--text-secondary)]"}`}>
+              <td className={`whitespace-nowrap text-sm ${p.game?.started && !["OFF", "FINAL"].includes(p.game.state) ? "font-semibold text-[var(--red)]" : "text-[var(--ink-2)]"}`}>
                 {p.game ? `${p.game.home ? "vs" : "@"} ${p.game.opponent} · ${p.game.started ? (p.game.score ? (["OFF", "FINAL"].includes(p.game.state) ? `Final ${p.game.score}` : `Live ${p.game.score}`) : "Started") : p.game.start ? time(p.game.start) : ""}` : "No game"}
               </td>
               <td className={`r font-display text-base font-bold ${(p.dayPoints ?? 0) > 0 ? "text-win" : ""}`}>{p.dayPoints == null ? "–" : p.dayPoints.toFixed(1)}</td>
               <td className="r">{p.weekPoints.toFixed(1)}</td>
-              <td className="r text-[var(--text-secondary)]" title={p.gamesLeft ? `${p.gamesLeft} game${p.gamesLeft === 1 ? "" : "s"} left × ${p.fptsPerGame.toFixed(2)} per game` : undefined}>
+              <td className="r text-[var(--ink-2)]" title={p.gamesLeft ? `${p.gamesLeft} game${p.gamesLeft === 1 ? "" : "s"} left × ${p.fptsPerGame.toFixed(2)} per game` : undefined}>
                 {p.gamesLeft ? `+${p.projectedLeft.toFixed(1)}` : "–"}
               </td>
             </tr>
@@ -53,7 +53,7 @@ function Header({ side, winner, right = false }: { side: Side; winner: boolean; 
       <div className="min-w-0">
         <div className="truncate font-display text-xl font-bold leading-tight sm:text-2xl">{side.name}</div>
         {side.manager && (
-          <div className={`flex items-center gap-1.5 text-sm text-[var(--text-secondary)] ${right ? "justify-end" : ""}`}>
+          <div className={`flex items-center gap-1.5 text-sm text-[var(--ink-2)] ${right ? "justify-end" : ""}`}>
             <Avatar name={side.manager.name} src={side.manager.imageUrl} accent={side.manager.accentColor} size={18} />
             {side.manager.name}
           </div>
@@ -85,44 +85,44 @@ export default async function MatchupPage({ params, searchParams }: { params: Pr
     <div className="space-y-5">
       {!m.final && <AutoRefresh seconds={60} />}
       <Link href={`/leagues/${id}/scoreboard?week=${m.week.week}`} className="crumb">← Week {m.week.week} scoreboard</Link>
-      <section className="rounded-[18px] border border-[var(--grid)] bg-gradient-to-b from-[var(--surface-2)] to-[var(--surface-1)] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+      <section className="rounded-[18px] border border-[var(--line)] bg-gradient-to-b from-[var(--boards)] to-[var(--ice)] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--ink-2)]">
           {m.final ? <span className="badge badge-soft">Final</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span className="badge badge-soft">Up next</span>}
           <span>{m.week.kind === "playoff" ? "Playoffs, " : ""}Week {m.week.week}, {fmtDay(m.week.start)} – {fmtDay(m.week.end)}{live ? ". Updates every minute" : ""}</span>
         </div>
         <div className="mt-4 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
           {m.home && <Header side={m.home} winner={m.final && m.winnerTeamId === m.home.id} />}
           <div className="score flex items-center justify-center gap-3 text-5xl sm:text-6xl">
-            <span className={awayLeads ? "text-[var(--text-muted)]" : ""}>{homePts.toFixed(1)}</span>
-            <span className="text-xl font-semibold text-[var(--text-muted)]">–</span>
-            <span className={homeLeads ? "text-[var(--text-muted)]" : ""}>{m.away ? awayPts.toFixed(1) : m.vsMedian ? awayPts.toFixed(1) : "Bye"}</span>
+            <span className={awayLeads ? "text-[var(--ink-3)]" : ""}>{homePts.toFixed(1)}</span>
+            <span className="text-xl font-semibold text-[var(--ink-3)]">–</span>
+            <span className={homeLeads ? "text-[var(--ink-3)]" : ""}>{m.away ? awayPts.toFixed(1) : m.vsMedian ? awayPts.toFixed(1) : "Bye"}</span>
           </div>
-          {m.away ? <Header side={m.away} winner={m.final && m.winnerTeamId === m.away.id} right /> : <div className="text-center font-display text-xl font-bold text-[var(--text-secondary)] md:text-right">{m.vsMedian ? "League median" : "Bye week"}</div>}
+          {m.away ? <Header side={m.away} winner={m.final && m.winnerTeamId === m.away.id} right /> : <div className="text-center font-display text-xl font-bold text-[var(--ink-2)] md:text-right">{m.vsMedian ? "League median" : "Bye week"}</div>}
         </div>
-        {m.final && m.isTie && <p className="mt-2 text-center text-sm font-semibold text-[var(--text-secondary)]">Tie</p>}
+        {m.final && m.isTie && <p className="mt-2 text-center text-sm font-semibold text-[var(--ink-2)]">Tie</p>}
         {m.projection && (m.away || m.vsMedian) && (
-          <div className="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
+          <div className="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 text-sm text-[var(--ink-2)]">
             <span title="Points so far plus each player's points per game for every game left in an active slot">
-              Projected <span className="num font-semibold text-[var(--text-primary)]">{m.projection.projected[0].toFixed(1)} – {m.projection.projected[1].toFixed(1)}</span>
+              Projected <span className="num font-semibold text-[var(--ink)]">{m.projection.projected[0].toFixed(1)} – {m.projection.projected[1].toFixed(1)}</span>
             </span>
             <span title="Rough chance from the projection and how much single games vary">
-              Win chance <span className="num font-semibold text-[var(--text-primary)]">{Math.round(100 * m.projection.winChance)}% – {100 - Math.round(100 * m.projection.winChance)}%</span>
+              Win chance <span className="num font-semibold text-[var(--ink)]">{Math.round(100 * m.projection.winChance)}% – {100 - Math.round(100 * m.projection.winChance)}%</span>
             </span>
           </div>
         )}
         {share != null && (
           <div className="mt-4">
-            <div className="flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden>
-              <span className="rounded-full bg-[var(--action)]" style={{ width: `${share}%` }} />
-              <span className="flex-1 rounded-full bg-[var(--text-muted)]" />
+            <div className="flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--glass)]" aria-hidden>
+              <span className="rounded-full bg-[var(--blue-fill)]" style={{ width: `${share}%` }} />
+              <span className="flex-1 rounded-full bg-[var(--ink-3)]" />
             </div>
-            <div className="mt-1 flex justify-between text-xs text-[var(--text-secondary)]"><span>{Math.round(share)}% of points</span><span>{100 - Math.round(share)}%</span></div>
+            <div className="mt-1 flex justify-between text-xs text-[var(--ink-2)]"><span>{Math.round(share)}% of points</span><span>{100 - Math.round(share)}%</span></div>
           </div>
         )}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="chip"><div className="stat-label">{m.home?.name ?? "Home"} today</div><div className="chip-value">{dayTotal(m.home).toFixed(1)}</div></div>
           <div className="chip"><div className="stat-label">{m.away?.name ?? "Opponent"} today</div><div className="chip-value">{m.away ? dayTotal(m.away).toFixed(1) : "–"}</div></div>
-          <div className="chip"><div className="stat-label">Games left</div><div className="chip-value">{m.home?.gamesLeft ?? 0} <span className="text-sm font-semibold text-[var(--text-muted)]">vs {m.away?.gamesLeft ?? "–"}</span></div></div>
+          <div className="chip"><div className="stat-label">Games left</div><div className="chip-value">{m.home?.gamesLeft ?? 0} <span className="text-sm font-semibold text-[var(--ink-3)]">vs {m.away?.gamesLeft ?? "–"}</span></div></div>
           <div className="chip"><div className="stat-label">{m.final ? "Margin" : "Lead"}</div><div className={`chip-value truncate ${homePts === awayPts ? "" : "text-win"}`}>{homePts === awayPts ? "Even" : `+${Math.abs(homePts - awayPts).toFixed(1)} ${(homeLeads ? m.home?.abbrev ?? m.home?.name : m.away?.abbrev ?? m.away?.name ?? "Median") ?? ""}`}</div></div>
         </div>
       </section>

@@ -12,10 +12,10 @@ type Slot = PlayoffsView["rounds"][number]["slots"][number];
 type T = NonNullable<PlayoffsView["champion"]>;
 
 function TeamLine({ t, pts, won }: { t: T | null; pts?: number; won?: boolean }) {
-  if (!t) return <div className="flex h-9 items-center text-sm text-[var(--text-secondary)]">To be decided</div>;
+  if (!t) return <div className="flex h-9 items-center text-sm text-[var(--ink-2)]">To be decided</div>;
   return (
-    <div className={`flex h-9 items-center gap-2 ${won ? "font-bold" : ""} ${t.mine ? "text-[var(--action)]" : ""}`}>
-      <span className="w-5 text-right text-xs text-[var(--text-secondary)]">{t.seed}</span>
+    <div className={`flex h-9 items-center gap-2 ${won ? "font-bold" : ""} ${t.mine ? "text-[var(--blue-fill)]" : ""}`}>
+      <span className="w-5 text-right text-xs text-[var(--ink-2)]">{t.seed}</span>
       <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} size={24} />
       <span className="flex-1 truncate">{t.name}</span>
       {pts !== undefined && <span className="tabular-nums">{pts.toFixed(1)}</span>}
@@ -29,7 +29,7 @@ function SlotCard({ leagueId, s, label }: { leagueId: string; s: Slot | null; la
     "bye" in s ? (
       <>
         <TeamLine t={s.bye ?? null} />
-        <p className="text-xs text-[var(--text-secondary)]">Bye to the next round</p>
+        <p className="text-xs text-[var(--ink-2)]">Bye to the next round</p>
       </>
     ) : "pending" in s ? (
       <>
@@ -40,12 +40,12 @@ function SlotCard({ leagueId, s, label }: { leagueId: string; s: Slot | null; la
       <>
         <TeamLine t={s.home} pts={s.homePoints} won={s.final && s.winnerTeamId === s.home?.id} />
         <TeamLine t={s.away} pts={s.awayPoints} won={s.final && s.winnerTeamId === s.away?.id} />
-        <p className="text-xs text-[var(--text-secondary)]">{s.final ? "Final" : `Week${s.weeks.length > 1 ? "s" : ""} ${s.weeks.join(" & ")}`}</p>
+        <p className="text-xs text-[var(--ink-2)]">{s.final ? "Final" : `Week${s.weeks.length > 1 ? "s" : ""} ${s.weeks.join(" & ")}`}</p>
       </>
     );
   const body = (
     <div className={`${cardCls} w-64 space-y-1`}>
-      {label && <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{label}</p>}
+      {label && <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">{label}</p>}
       {inner}
     </div>
   );
@@ -70,11 +70,11 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
         </p>
       </div>
       {p.champion && (
-        <section className={`${cardCls} flex items-center gap-4 border-2 border-[var(--action)]`}>
+        <section className={`${cardCls} flex items-center gap-4 border-2 border-[var(--blue-fill)]`}>
           <span className="text-4xl" aria-hidden>🏆</span>
           <TeamLogo name={p.champion.name} abbrev={p.champion.abbrev} src={p.champion.logoUrl} size={56} />
           <div>
-            <p className="text-sm text-[var(--text-secondary)]">League champion</p>
+            <p className="text-sm text-[var(--ink-2)]">League champion</p>
             <p className="font-display text-2xl font-bold">{p.champion.name}</p>
           </div>
         </section>

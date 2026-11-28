@@ -31,7 +31,7 @@ export default async function TradesPage({ params, searchParams }: { params: Pro
 
       <section className="space-y-3">
         <h2 className="section-title">Open offers</h2>
-        {open.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">No open offers.</p> : open.map((t) => <TradeCard key={t.id} trade={t} leagueId={id} />)}
+        {open.length === 0 ? <p className="text-sm text-[var(--ink-2)]">No open offers.</p> : open.map((t) => <TradeCard key={t.id} trade={t} leagueId={id} />)}
       </section>
 
       <section className="panel space-y-3">
@@ -39,7 +39,7 @@ export default async function TradesPage({ params, searchParams }: { params: Pro
         {canTrade ? (
           <TradeBuilder leagueId={id} teams={o.teams} myTeamId={o.myTeamId!} initialWith={withTeam ?? null} />
         ) : (
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-sm text-[var(--ink-2)]">
             {o.myTeamId ? "Trades open once the draft is complete and close when the season ends." : "You need a team in this league to trade."}
           </p>
         )}
@@ -47,7 +47,7 @@ export default async function TradesPage({ params, searchParams }: { params: Pro
 
       <section className="space-y-3">
         <h2 className="section-title">Recent trades</h2>
-        {done.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">No trades yet.</p> : done.map((t) => <TradeCard key={t.id} trade={t} leagueId={id} />)}
+        {done.length === 0 ? <p className="text-sm text-[var(--ink-2)]">No trades yet.</p> : done.map((t) => <TradeCard key={t.id} trade={t} leagueId={id} />)}
       </section>
     </div>
   );

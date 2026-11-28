@@ -130,7 +130,7 @@ export function GameCell({ g }: { g: PlayingMap[string] }) {
   return (
     <span className="num">
       {g.home ? "vs" : "at"} {g.opponent}{" "}
-      {live ? <span className="font-semibold text-[var(--live)]">LIVE</span> : <span className="text-[var(--text-secondary)]" suppressHydrationWarning>{done ? "Final" : time}</span>}
+      {live ? <span className="font-semibold text-[var(--red)]">LIVE</span> : <span className="text-[var(--ink-2)]" suppressHydrationWarning>{done ? "Final" : time}</span>}
     </span>
   );
 }
@@ -228,7 +228,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
           {UNIT_FILTERS.map((u) => <option key={u}>{u}</option>)}
         </select>
         {!compact && (
-          <label className="flex items-center gap-1.5 px-1 text-[var(--text-secondary)]">Min GP
+          <label className="flex items-center gap-1.5 px-1 text-[var(--ink-2)]">Min GP
             <input type="number" min={0} value={minGp} onChange={(e) => setMinGp(Number(e.target.value))} className={`w-16 ${ctl}`} />
           </label>
         )}
@@ -238,7 +238,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
           ))}
         </div>
         <button onClick={() => setShowCols((s) => !s)} aria-expanded={showCols} className={ctl}>Columns</button>
-        <span className="ml-auto text-[var(--text-secondary)]">{shown.length} players</span>
+        <span className="ml-auto text-[var(--ink-2)]">{shown.length} players</span>
       </div>
       {showCols && (
         <div className="panel mb-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
@@ -265,7 +265,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
               <th title={UNIT_HELP}>Units</th>
               {cols.map((c) => (
                 <th key={c.key} title={c.title} aria-sort={sort.key === c.key ? (sort.dir === -1 ? "descending" : "ascending") : undefined}
-                  className={`r cursor-pointer select-none hover:text-[var(--text-primary)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
+                  className={`r cursor-pointer select-none hover:text-[var(--ink)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}
@@ -290,7 +290,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
                 <td><PositionBadge pos={r.position} /></td>
                 <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={28} />{r.team}</Link> : "–"}</td>
                 {playing && <td className="whitespace-nowrap">{r.team && playing[r.team] ? <GameCell g={playing[r.team]!} /> : "–"}</td>}
-                <td className="whitespace-nowrap">{r.limited ? <span className="text-[var(--text-muted)]">–</span> : <UnitBadges labels={r.units} />}</td>
+                <td className="whitespace-nowrap">{r.limited ? <span className="text-[var(--ink-3)]">–</span> : <UnitBadges labels={r.units} />}</td>
                 {cols.map((c) => {
                   const v = c.value(r, mode);
                   const d = c.counting && mode !== "total" ? 2 : (c.digits ?? 0);

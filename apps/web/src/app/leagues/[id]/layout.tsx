@@ -23,17 +23,19 @@ export default async function LeagueLayout({ children, params }: { children: Rea
 
   return (
     <div className="space-y-7">
-      <div className="space-y-3 border-b border-[var(--grid)] pb-4">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div>
+        <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-sm text-[var(--ink-2)]">
           <Link href="/leagues" className="crumb">Leagues</Link>
-          <span className="text-[var(--text-muted)]" aria-hidden>/</span>
-          <Link href={`/leagues/${id}`} className="font-display text-2xl font-bold leading-none hover:text-[var(--blue)]">{league.name}</Link>
-          <span className="text-sm text-[var(--text-secondary)]">
-            {seasonLabel(league.season)}, {teams.length}/{league.settings.maxTeams} teams, run by {commissioner?.name ?? "nobody yet"}
+          <span className="text-[var(--ink-3)]" aria-hidden>/</span>
+          <Link href={`/leagues/${id}`} className="text-[15px] font-bold text-[var(--ink)] hover:underline">{league.name}</Link>
+          <span>
+            {seasonLabel(league.season)} season, {teams.length} of {league.settings.maxTeams} teams, run by {commissioner?.name ?? "nobody yet"}
           </span>
-          <span className={`badge ${league.status === "drafting" ? "badge-live" : league.status === "active" ? "badge-win" : "badge-soft"}`}>{status}</span>
+          <span className={`badge ${league.status === "drafting" ? "badge-live" : "badge-soft"}`}>{status}</span>
         </div>
-        <LeagueTabs leagueId={id} canEditSettings={permissions.editSettings} draftLive={league.status === "drafting"} myTeamId={teams.find((t) => t.mine)?.id ?? null} />
+        <div className="mt-2.5">
+          <LeagueTabs leagueId={id} canEditSettings={permissions.editSettings} draftLive={league.status === "drafting"} myTeamId={teams.find((t) => t.mine)?.id ?? null} />
+        </div>
       </div>
       {children}
     </div>

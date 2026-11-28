@@ -27,6 +27,7 @@ async function rosterOn(db: Q, teamId: string, day: string) {
       playerId: players.id,
       name: sql<string>`${players.firstName} || ' ' || ${players.lastName}`,
       position: players.position,
+      sweaterNumber: players.sweaterNumber,
       nhlTeamId: players.currentTeamId,
       nhlTeam: nhlTeams.abbrev,
       nhlLogo: nhlTeams.logoUrl,

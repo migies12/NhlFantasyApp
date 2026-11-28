@@ -30,7 +30,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <div>
-      <p className="mb-1 text-sm font-semibold text-[var(--text-secondary)]">{windowLabel(window)}</p>
+      <p className="mb-1 text-sm font-semibold text-[var(--ink-2)]">{windowLabel(window)}</p>
       <h1 className="page-title">{goalies ? "Goalies" : "Skaters"}</h1>
       <nav className="tabs mb-4 mt-4" aria-label="Player type">
         <Link href={qs()} className="tab" aria-current={!goalies ? "page" : undefined}>Skaters</Link>

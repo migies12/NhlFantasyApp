@@ -22,7 +22,7 @@ export default async function SandboxPage() {
           Fake managers and leagues on a copy of the real NHL stats (database <code>nhl_sandbox</code>). Sign in as anyone with
           one click to test a feature from every side. Nothing here touches the live site.
         </p>
-        <p className="text-sm text-[var(--text-secondary)]">
+        <p className="text-sm text-[var(--ink-2)]">
           Start over any time with <code>pnpm sandbox seed</code> (fake leagues only) or <code>pnpm sandbox reset</code> (also
           re-copies the NHL data).
         </p>
@@ -59,14 +59,14 @@ export default async function SandboxPage() {
                   </form>
                 </div>
               )}
-              <ul className="divide-y divide-[var(--grid)] text-sm">
+              <ul className="divide-y divide-[var(--line)] text-sm">
                 {l.teams.map((t) => {
                   const me = t.managerUserId === user?.id;
                   return (
                     <li key={t.id} className="flex items-center justify-between gap-3 py-1.5">
                       <span className="min-w-0">
-                        <span className={me ? "font-semibold text-[var(--action)]" : "font-medium"}>{t.name}</span>
-                        <span className="text-[var(--text-secondary)]">
+                        <span className={me ? "font-semibold text-[var(--blue-fill)]" : "font-medium"}>{t.name}</span>
+                        <span className="text-[var(--ink-2)]">
                           {" "}· {t.managerName ?? "no manager"}
                           {t.commissioner ? " · Commissioner" : ""}
                           {l.onClockTeamId === t.id ? " · on the clock" : ""}

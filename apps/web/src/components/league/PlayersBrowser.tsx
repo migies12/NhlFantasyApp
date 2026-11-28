@@ -70,7 +70,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
 
   return (
     <div className="space-y-3">
-      {!movesOpen && <p className="text-sm text-[var(--text-secondary)]">Adds, drops and waiver claims open once the draft is complete.</p>}
+      {!movesOpen && <p className="text-sm text-[var(--ink-2)]">Adds, drops and waiver claims open once the draft is complete.</p>}
       {done && <p className="text-sm">{done}</p>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {filters}
@@ -106,15 +106,15 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
       )}
 
       <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+        <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
           <tr><th className="py-1 font-normal">Rk</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">NHL</th>{playing && <th className="font-normal">Game</th>}<th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">/GP</th><th className="pl-4 font-normal">Status</th><th /></tr>
         </thead>
         <tbody>
           {list.map((r) => {
             const a = r.availability;
             return (
-              <tr key={r.playerId} className="border-t border-[var(--grid)]">
-                <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
+              <tr key={r.playerId} className="border-t border-[var(--line)]">
+                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
                 <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
@@ -122,7 +122,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
                 <td className="num text-right">{r.gp}</td>
                 <td className="num text-right font-medium">{r.fpts.toFixed(1)}</td>
                 <td className="num text-right">{r.fptsPerGame.toFixed(2)}</td>
-                <td className="pl-4 text-[var(--text-secondary)]">
+                <td className="pl-4 text-[var(--ink-2)]">
                   {a.kind === "free_agent" ? "Free agent" : a.kind === "waivers" ? `Waivers until ${new Date(a.clearsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : a.teamName}
                 </td>
                 <td className="text-right">
@@ -138,7 +138,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
         </tbody>
       </table>
       {list.length === 0 && <p className="notice text-sm">{playing && Object.keys(playing).length === 0 ? "No NHL games that day. Pick another day." : "No players match these filters."}</p>}
-      {list.length === 200 && <p className="text-xs text-[var(--text-secondary)]">Showing the top 200. Search or filter to find others.</p>}
+      {list.length === 200 && <p className="text-xs text-[var(--ink-2)]">Showing the top 200. Search or filter to find others.</p>}
     </div>
   );
 }

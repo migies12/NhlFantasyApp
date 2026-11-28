@@ -30,9 +30,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const problem = PROBLEM[preview.status] ?? (preview.full ? "This league is full." : null);
   return (
     <Shell>
-      <p className="text-sm text-[var(--text-secondary)]">{preview.commissioner ?? "A friend"} invited you to join</p>
+      <p className="text-sm text-[var(--ink-2)]">{preview.commissioner ?? "A friend"} invited you to join</p>
       <h1 className="text-2xl font-semibold tracking-tight">{preview.leagueName}</h1>
-      <p className="mb-5 text-sm text-[var(--text-secondary)]">{seasonLabel(preview.season)} · {preview.teams}/{preview.maxTeams} teams</p>
+      <p className="mb-5 text-sm text-[var(--ink-2)]">{seasonLabel(preview.season)} · {preview.teams}/{preview.maxTeams} teams</p>
       {problem ? (
         <p>{problem}</p>
       ) : user ? (
@@ -40,7 +40,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       ) : (
         <div className="space-y-2">
           <Link href={`/sign-in?mode=sign-up&next=${encodeURIComponent(`/invite/${token}`)}`} className={`${primaryBtnCls} block text-center`}>Create an account to join</Link>
-          <p className="text-center text-sm text-[var(--text-secondary)]">
+          <p className="text-center text-sm text-[var(--ink-2)]">
             Have one? <Link href={`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`} className="underline">Sign in</Link>
           </p>
         </div>

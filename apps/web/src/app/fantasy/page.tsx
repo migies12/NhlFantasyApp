@@ -24,7 +24,7 @@ export default function FantasyScoringPage() {
         <button onClick={() => setRules({})} className="btn btn-ghost">Clear all</button>
       </div>
       <ScoringFields value={(k) => (rules[k] === undefined ? "" : String(rules[k]))} onChange={set} inputClassName="ctl" />
-      <p className="mt-4 text-xs text-[var(--text-secondary)]">Stats marked &ldquo;not tracked yet&rdquo; always score 0 for now, because that data isn&apos;t loaded yet.</p>
+      <p className="mt-4 text-xs text-[var(--ink-2)]">Stats marked &ldquo;not tracked yet&rdquo; always score 0 for now, because that data isn&apos;t loaded yet.</p>
     </div>
   );
 }

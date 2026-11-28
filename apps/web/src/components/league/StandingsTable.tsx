@@ -16,14 +16,14 @@ export function StandingsTable({ leagueId, data }: { leagueId: string; data: Sta
         </thead>
         <tbody>
           {data.rows.map((r) => (
-            <tr key={r.teamId} className={`${r.mine ? "mine" : ""} ${r.rank === data.playoffTeams ? "[&>td]:border-b-2 [&>td]:border-b-[var(--action)]" : ""}`}>
-              <td className={`r font-display text-base font-bold ${r.rank === 1 ? "text-[var(--gold)]" : "text-[var(--text-muted)]"}`}>{r.rank}</td>
+            <tr key={r.teamId} className={`${r.mine ? "mine" : ""} ${r.rank === data.playoffTeams ? "[&>td]:border-b-2 [&>td]:border-b-[var(--blue-fill)]" : ""}`}>
+              <td className={`r font-display text-base font-bold ${r.rank === 1 ? "text-[var(--gold)]" : "text-[var(--ink-3)]"}`}>{r.rank}</td>
               <td>
                 <Link href={`/leagues/${leagueId}/teams/${r.teamId}`} className="flex items-center gap-2.5 hover:underline">
                   <TeamLogo name={r.name} abbrev={r.abbrev} src={r.logoUrl} accent={r.accentColor} size={30} />
                   <span>
                     <span className={`block ${r.mine ? "font-bold" : "font-semibold"}`}>{r.name}</span>
-                    {r.manager && <span className="text-xs text-[var(--text-secondary)]">{r.manager}</span>}
+                    {r.manager && <span className="text-xs text-[var(--ink-2)]">{r.manager}</span>}
                   </span>
                 </Link>
               </td>
@@ -36,7 +36,7 @@ export function StandingsTable({ leagueId, data }: { leagueId: string; data: Sta
           ))}
         </tbody>
       </table>
-      {data.playoffTeams > 0 && <p className="px-4 py-2 text-xs text-[var(--text-secondary)]">The top {data.playoffTeams} make the playoffs (line under the last spot). Ties: points for, then head-to-head, then points against.</p>}
+      {data.playoffTeams > 0 && <p className="px-4 py-2 text-xs text-[var(--ink-2)]">The top {data.playoffTeams} make the playoffs (line under the last spot). Ties: points for, then head-to-head, then points against.</p>}
     </div>
   );
 }

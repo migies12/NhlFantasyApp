@@ -30,7 +30,7 @@ export function CreateLeagueForm({ defaultTeamName }: { defaultTeamName: string 
       </label>
       <div className="sm:col-span-2 flex items-center gap-3">
         <button disabled={pending} className={primaryBtnCls}>{pending ? "Creating…" : "Create league"}</button>
-        <span className="text-xs text-[var(--text-secondary)]">You can change every stat&apos;s points afterwards.</span>
+        <span className="text-xs text-[var(--ink-2)]">You can change every stat&apos;s points afterwards.</span>
       </div>
       <div className="sm:col-span-2"><FormError error={state?.ok === false ? state.error : null} /></div>
     </form>

@@ -18,7 +18,7 @@ export function ImagePicker({ uploadUrl, hasImage, onChange, label }: { uploadUr
           <button
             type="button"
             disabled={busy}
-            className="text-[var(--text-secondary)] underline"
+            className="text-[var(--ink-2)] underline"
             onClick={async () => {
               setBusy(true);
               const res = await fetch(uploadUrl, { method: "DELETE" });

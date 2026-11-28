@@ -28,9 +28,9 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
   const past = options.filter((o) => /^\d{8}$/.test(o.value));
   return (
     <>
-      {options.length > 0 && <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+      {options.length > 0 && <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
         Stats
-        <select value={value} onChange={(e) => go("stats", e.target.value)} className="ctl text-[var(--text-primary)]">
+        <select value={value} onChange={(e) => go("stats", e.target.value)} className="ctl text-[var(--ink)]">
           {recent.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           {past.length > 0 && (
             <optgroup label="Past seasons">
@@ -40,7 +40,7 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
         </select>
       </label>}
       {showDay && (
-        <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+        <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
           Plays
           <select
             value={picking ? "pick" : dayChoice}
@@ -49,7 +49,7 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
               setPicking(v === "pick");
               if (v !== "pick") go("day", v || null);
             }}
-            className="ctl text-[var(--text-primary)]"
+            className="ctl text-[var(--ink)]"
           >
             <option value="">Any day</option>
             <option value="today">Today</option>
@@ -57,7 +57,7 @@ export function StatFilters({ options, value, day, showDay = true }: { options: 
             <option value="pick">On a date…</option>
           </select>
           {picking && (
-            <input type="date" aria-label="Game date" defaultValue={dayChoice === "pick" ? (day ?? "") : ""} onChange={(e) => e.target.value && go("day", e.target.value)} className="ctl text-[var(--text-primary)]" />
+            <input type="date" aria-label="Game date" defaultValue={dayChoice === "pick" ? (day ?? "") : ""} onChange={(e) => e.target.value && go("day", e.target.value)} className="ctl text-[var(--ink)]" />
           )}
         </label>
       )}

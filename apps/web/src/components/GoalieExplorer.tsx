@@ -110,10 +110,10 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
             {teams.map((t) => <option key={t}>{t}</option>)}
           </select>
         )}
-        <label className="flex items-center gap-1.5 px-1 text-[var(--text-secondary)]">Min GP
+        <label className="flex items-center gap-1.5 px-1 text-[var(--ink-2)]">Min GP
           <input type="number" min={0} value={minGp} onChange={(e) => setMinGp(Number(e.target.value))} className={`w-16 ${ctl}`} />
         </label>
-        <span className="ml-auto text-[var(--text-secondary)]">{shown.length} goalies</span>
+        <span className="ml-auto text-[var(--ink-2)]">{shown.length} goalies</span>
       </div>
       <div className="table-wrap max-h-[75vh]">
         <table className="stat-table">
@@ -124,7 +124,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
               {playing && <th>Game</th>}
               {cols.map((c) => (
                 <th key={c.key} title={c.title} aria-sort={sort.key === c.key ? (sort.dir === -1 ? "descending" : "ascending") : undefined}
-                  className={`r cursor-pointer select-none hover:text-[var(--text-primary)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
+                  className={`r cursor-pointer select-none hover:text-[var(--ink)] ${sort.key === c.key ? "sorted" : ""}`} onClick={() => onSort(c.key)}>
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}

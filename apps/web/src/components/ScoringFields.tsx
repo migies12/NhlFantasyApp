@@ -8,12 +8,12 @@ export function ScoringFields({ value, onChange, inputClassName }: { value: (k: 
       {SCORING_SECTIONS.map((section) => (
         <fieldset key={section.id} className="panel">
           <legend className="section-title float-left w-full">{section.label}</legend>
-          <p className="clear-both mb-3 pt-1 text-sm text-[var(--text-secondary)]">{section.description}</p>
+          <p className="clear-both mb-3 pt-1 text-sm text-[var(--ink-2)]">{section.description}</p>
           <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
             {section.stats.map((k) => {
               const untracked = NOT_TRACKED_YET.has(k);
               return (
-                <label key={k} className={`flex items-center justify-between gap-3 rounded-xl px-2.5 py-1 text-sm ${untracked ? "text-[var(--text-secondary)]" : ""} ${Number(value(k)) ? "bg-[var(--action-soft)] font-semibold" : "hover:bg-[var(--surface-2)]"}`} title={untracked ? "Not tracked yet, so it scores 0 for now" : undefined}>
+                <label key={k} className={`flex items-center justify-between gap-3 rounded-xl px-2.5 py-1 text-sm ${untracked ? "text-[var(--ink-2)]" : ""} ${Number(value(k)) ? "bg-[var(--blue-soft)] font-semibold" : "hover:bg-[var(--boards)]"}`} title={untracked ? "Not tracked yet, so it scores 0 for now" : undefined}>
                   <span>
                     {SCORABLE_STATS[k]}
                     {untracked && <span className="ml-1 text-xs">(not tracked yet)</span>}

@@ -13,7 +13,7 @@ export default async function ProfilePage() {
     <div className="max-w-4xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Your profile</h1>
-        <p className="text-sm text-[var(--text-secondary)]">Shown to everyone in your leagues.</p>
+        <p className="text-sm text-[var(--ink-2)]">Shown to everyone in your leagues.</p>
       </div>
       <ProfileEditor profile={profile} nhlTeams={nhlTeams} />
     </div>

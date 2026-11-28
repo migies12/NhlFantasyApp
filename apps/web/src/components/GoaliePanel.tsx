@@ -9,14 +9,14 @@ export function GoaliePanel({ data }: { data: TeamGoalies }) {
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="section-title">Goalies</h2>
         {nextGame && (
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="text-xs text-[var(--ink-2)]">
             Next game {nextGame.date} {nextGame.home ? "vs" : "at"} {nextGame.opponent}, starter {confirmed ? "confirmed by the NHL" : "projected"}
           </p>
         )}
       </div>
       <table className="num w-full text-sm">
         <thead>
-          <tr className="text-left text-[13px] text-[var(--text-secondary)]">
+          <tr className="text-left text-[13px] text-[var(--ink-2)]">
             <th className="pb-1 font-medium">Goalie</th>
             <th className="pb-1 font-medium">Next game</th>
             <th className="pb-1 text-right font-medium" title="Regular-season starts">GS</th>
@@ -26,8 +26,8 @@ export function GoaliePanel({ data }: { data: TeamGoalies }) {
         </thead>
         <tbody>
           {goalies.map((g) => (
-            <tr key={g.playerId} className="border-t border-[var(--grid)]">
-              <td className="py-1.5"><Link href={`/players/${g.playerId}`} className="font-medium hover:underline">{g.name}</Link>{g.startedLastGame && <span className="block text-xs text-[var(--text-secondary)]">Started last game</span>}</td>
+            <tr key={g.playerId} className="border-t border-[var(--line)]">
+              <td className="py-1.5"><Link href={`/players/${g.playerId}`} className="font-medium hover:underline">{g.name}</Link>{g.startedLastGame && <span className="block text-xs text-[var(--ink-2)]">Started last game</span>}</td>
               <td>{nextGame ? <StarterBadge status={g.status} /> : "–"}</td>
               <td className="text-right">{g.starts}</td>
               <td className="text-right">{g.startsLast5}</td>

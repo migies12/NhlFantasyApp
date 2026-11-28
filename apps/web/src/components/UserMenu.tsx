@@ -11,7 +11,7 @@ export function SignOutButton() {
         router.push("/");
         router.refresh();
       }}
-      className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+      className="font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]"
     >
       Sign out
     </button>

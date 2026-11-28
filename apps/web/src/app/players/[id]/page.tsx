@@ -141,13 +141,13 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="space-y-8">
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--grid)] bg-[var(--surface-1)] p-5 sm:p-6">
+      <div className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--ice)] p-5 sm:p-6">
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: teamColor(p.teams?.abbrev) }} />
         <div className="flex flex-wrap items-center gap-5">
-          {p.players.headshotUrl && <img src={p.players.headshotUrl} alt="" className="h-24 w-24 rounded-full bg-[var(--surface-2)] ring-2 ring-[var(--grid)]" />}
+          {p.players.headshotUrl && <img src={p.players.headshotUrl} alt="" className="h-24 w-24 rounded-full bg-[var(--boards)] ring-2 ring-[var(--line)]" />}
           <div className="mr-auto min-w-0">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
-              {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-2)]">
+              {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}
               <span>{POSITION_NAME[p.players.position] ?? p.players.position}</span>
               {fantasyPos.includes("/") && <span className="badge badge-soft" title="Fantasy eligibility, from how he's been used this season and last (faceoffs taken per game)">Fantasy {positionLabel(fantasyPos)}</span>}
               {p.players.birthDate && <span>Born {p.players.birthDate}</span>}
@@ -167,9 +167,9 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
             </span>
           )}
         </div>
-        <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--grid)] bg-[var(--grid)] sm:grid-cols-6">
+        <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)] sm:grid-cols-6">
           {heroStats.map(([k, v]) => (
-            <div key={k as string} className="bg-[var(--surface-1)] px-4 py-3">
+            <div key={k as string} className="bg-[var(--ice)] px-4 py-3">
               <dt className="stat-label">{k}</dt>
               <dd className="big-stat mt-1">{v}</dd>
             </div>
@@ -189,18 +189,18 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
             <section className="grid gap-3 sm:grid-cols-3">
               <div className="panel" title={UNIT_HELP}>
                 <p className="stat-label">Current units</p>
-                <div className="mt-2 flex gap-1.5">{units.length ? units.map((u) => <UnitBadge key={u.label} label={u.label} />) : <span className="text-sm text-[var(--text-secondary)]">Not on a PP or PK unit</span>}</div>
-                <p className="mt-2 text-xs text-[var(--text-secondary)]">From the team&rsquo;s last {units[0]?.games ?? 5} games. {p.teams ? <DailyFaceoffLink teamName={p.teams.name} compact /> : null}</p>
+                <div className="mt-2 flex gap-1.5">{units.length ? units.map((u) => <UnitBadge key={u.label} label={u.label} />) : <span className="text-sm text-[var(--ink-2)]">Not on a PP or PK unit</span>}</div>
+                <p className="mt-2 text-xs text-[var(--ink-2)]">From the team&rsquo;s last {units[0]?.games ?? 5} games. {p.teams ? <DailyFaceoffLink teamName={p.teams.name} compact /> : null}</p>
               </div>
               <div className="panel panel-blue">
                 <p className="stat-label">Power-play time per game</p>
                 <p className="big-stat mt-1">{totals.gp && ppSplit ? toi(ppSplit.toiSeconds / totals.gp) : "0:00"}</p>
-                <p className="num text-xs text-[var(--text-secondary)]">{toi(units.find((u) => u.label.startsWith("PP"))?.secondsPerGame ?? 0)} over the last {units[0]?.games ?? 5} games, {ppSplit?.gf ?? 0} PP goals for on ice</p>
+                <p className="num text-xs text-[var(--ink-2)]">{toi(units.find((u) => u.label.startsWith("PP"))?.secondsPerGame ?? 0)} over the last {units[0]?.games ?? 5} games, {ppSplit?.gf ?? 0} PP goals for on ice</p>
               </div>
               <div className="panel panel-red">
                 <p className="stat-label">Penalty-kill time per game</p>
                 <p className="big-stat mt-1">{totals.gp && shSplit ? toi(shSplit.toiSeconds / totals.gp) : "0:00"}</p>
-                <p className="num text-xs text-[var(--text-secondary)]">{toi(units.find((u) => u.label.startsWith("PK"))?.secondsPerGame ?? 0)} over the last {units[0]?.games ?? 5} games, {shSplit?.ga ?? 0} PK goals against on ice</p>
+                <p className="num text-xs text-[var(--ink-2)]">{toi(units.find((u) => u.label.startsWith("PK"))?.secondsPerGame ?? 0)} over the last {units[0]?.games ?? 5} games, {shSplit?.ga ?? 0} PK goals against on ice</p>
               </div>
             </section>
           )}
@@ -209,12 +209,12 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
               <p className="stat-label">Next game</p>
               <div className="mt-1 flex flex-wrap items-center gap-3">
                 <StarterBadge status={outlook.me.status} />
-                {outlook.nextGame ? <span className="text-sm">{outlook.nextGame.date} {outlook.nextGame.home ? "vs" : "at"} {outlook.nextGame.opponent}</span> : <span className="text-sm text-[var(--text-secondary)]">No upcoming game scheduled</span>}
+                {outlook.nextGame ? <span className="text-sm">{outlook.nextGame.date} {outlook.nextGame.home ? "vs" : "at"} {outlook.nextGame.opponent}</span> : <span className="text-sm text-[var(--ink-2)]">No upcoming game scheduled</span>}
               </div>
-              <p className="num mt-2 text-sm text-[var(--text-secondary)]">
+              <p className="num mt-2 text-sm text-[var(--ink-2)]">
                 {outlook.me.starts} starts this season, {outlook.me.startsLast5} of the team&rsquo;s last 5. {outlook.me.startedLastGame ? "Started the last game." : `Last start ${outlook.me.lastStart ?? "–"}.`}
               </p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">{outlook.confirmed ? "Confirmed by the NHL (game under way)." : "Projected from recent starts; the NHL confirms the starter once the game begins."}</p>
+              <p className="mt-1 text-xs text-[var(--ink-2)]">{outlook.confirmed ? "Confirmed by the NHL (game under way)." : "Projected from recent starts; the NHL confirms the starter once the game begins."}</p>
             </section>
           )}
           <section>
@@ -222,7 +222,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
               <h2 className="section-title">Last 5 games</h2>
               <Link href={tabHref("log")} className="text-sm text-[var(--blue)] hover:underline" scroll={false}>Full game log →</Link>
             </div>
-            {gameRows.length ? <StatLinesTable rows={gameRows.slice(0, 5)} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--text-secondary)]">No games yet this season.</p>}
+            {gameRows.length ? <StatLinesTable rows={gameRows.slice(0, 5)} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--ink-2)]">No games yet this season.</p>}
           </section>
           <section>
             <h2 className="section-title mb-3">{isGoalie ? "Save percentage, rolling 10 games" : "Points per game, rolling 10 games"}</h2>
@@ -241,8 +241,8 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
                 <Link href={tabHref("stats", "playoffs")} className="tab" aria-current={playoffs ? "page" : undefined} scroll={false}>Playoffs</Link>
               </nav>
             </div>
-            {careerRows.length ? <StatLinesTable rows={careerRows} goalie={isGoalie} kind="season" /> : <p className="panel text-sm text-[var(--text-secondary)]">{playoffs ? "No NHL playoff games on record." : "No NHL seasons on record yet."}</p>}
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">Past seasons are the NHL&rsquo;s official season totals. The current regular season is counted from every game we&rsquo;ve processed, so it stays up to date. Fantasy points use your scoring rules.</p>
+            {careerRows.length ? <StatLinesTable rows={careerRows} goalie={isGoalie} kind="season" /> : <p className="panel text-sm text-[var(--ink-2)]">{playoffs ? "No NHL playoff games on record." : "No NHL seasons on record yet."}</p>}
+            <p className="mt-2 text-xs text-[var(--ink-2)]">Past seasons are the NHL&rsquo;s official season totals. The current regular season is counted from every game we&rsquo;ve processed, so it stays up to date. Fantasy points use your scoring rules.</p>
           </section>
           <section>
             <h2 className="section-title mb-3">By game situation, {seasonLabel(season)}</h2>
@@ -269,7 +269,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
       {tab === "log" && (
         <section>
           <h2 className="section-title mb-3">Game log, {seasonLabel(season)}</h2>
-          {gameRows.length ? <StatLinesTable rows={gameRows} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--text-secondary)]">No games in {seasonLabel(season)}.</p>}
+          {gameRows.length ? <StatLinesTable rows={gameRows} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--ink-2)]">No games in {seasonLabel(season)}.</p>}
         </section>
       )}
 

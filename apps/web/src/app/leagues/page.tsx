@@ -16,7 +16,7 @@ export default async function LeaguesPage() {
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3"><h1 className="page-title">Your leagues</h1><Link href="/profile" className="link text-sm font-semibold">Edit your profile</Link></div>
         {leagues.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">You&apos;re not in a league yet. Create one below, or open an invite link a friend sent you.</p>
+          <p className="text-sm text-[var(--ink-2)]">You&apos;re not in a league yet. Create one below, or open an invite link a friend sent you.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {leagues.map((l) => (
@@ -24,7 +24,7 @@ export default async function LeaguesPage() {
                 <div className={`${cardCls} flex h-full flex-col gap-3`}>
                   <Link href={`/leagues/${l.id}`} className="group">
                     <div className="font-medium group-hover:text-[var(--blue)] group-hover:underline">{l.name}</div>
-                    <div className="text-sm text-[var(--text-secondary)]">
+                    <div className="text-sm text-[var(--ink-2)]">
                       {seasonLabel(l.season)} · {l.teams}/{l.maxTeams} teams{l.role === "commissioner" ? " · Commissioner" : ""}
                     </div>
                   </Link>

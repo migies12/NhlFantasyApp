@@ -34,7 +34,7 @@ export function ScheduleControls({ leagueId, hasSchedule, defaultStart }: { leag
       >
         {busy ? "Building…" : hasSchedule ? "Rebuild schedule" : "Build schedule"}
       </button>
-      <p className="w-full text-xs text-[var(--text-secondary)]">Weeks run Monday to Sunday. You can rebuild until week 1 starts; after that the schedule is locked.</p>
+      <p className="w-full text-xs text-[var(--ink-2)]">Weeks run Monday to Sunday. You can rebuild until week 1 starts; after that the schedule is locked.</p>
       <FormError error={error} />
     </div>
   );

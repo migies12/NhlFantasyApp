@@ -28,7 +28,7 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
       <section className="panel panel-blue">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">{week.week ? `Week ${week.week}${week.kind === "playoff" ? " (playoffs)" : ""}` : "This week"}, {monthDay(week.start)} – {monthDay(week.end)}</h2>
-          {opponent && <span className="text-sm text-[var(--text-secondary)]">vs <Link href={`/leagues/${leagueId}/teams/${opponent.id}?view=week`} className="font-semibold text-[var(--text-primary)] hover:underline">{opponent.name}</Link></span>}
+          {opponent && <span className="text-sm text-[var(--ink-2)]">vs <Link href={`/leagues/${leagueId}/teams/${opponent.id}?view=week`} className="font-semibold text-[var(--ink)] hover:underline">{opponent.name}</Link></span>}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {chips.map(([label, mine, theirs]) => (
@@ -36,12 +36,12 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
               <div className="stat-label">{label}</div>
               <div className="flex items-baseline gap-2">
                 <span className="chip-value">{mine}</span>
-                {theirs != null && <span className="num text-sm text-[var(--text-secondary)]" title={`${opponent!.name}`}>vs {theirs}</span>}
+                {theirs != null && <span className="num text-sm text-[var(--ink-2)]" title={`${opponent!.name}`}>vs {theirs}</span>}
               </div>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-sm text-[var(--text-secondary)]">
+        <p className="mt-3 text-sm text-[var(--ink-2)]">
           {totals.benched > 0
             ? `${totals.benched} game${totals.benched === 1 ? "" : "s"} won't count because every slot that player fits is already full that night. `
             : "Every remaining game fits in your lineup. "}
@@ -85,7 +85,7 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
                     <PlayerHeadshot src={p.headshotUrl} name={p.name} size={32} />
                     <span className="min-w-0">
                       <Link href={`/players/${p.playerId}`} className="block truncate font-semibold hover:underline">{p.name}</Link>
-                      <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                      <span className="flex items-center gap-1.5 text-xs text-[var(--ink-2)]">
                         <TeamLogo src={p.nhlLogo} size={16} />{p.nhlTeam ?? "–"} <PositionBadge pos={positionLabel(p.position)} />
                         {p.slot === "IR" && <span className="badge badge-live">IR</span>}
                       </span>
@@ -98,9 +98,9 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
                   return (
                     <td key={d.date} className={`whitespace-nowrap text-center text-xs ${d.past ? "opacity-50" : ""}`}>
                       {game ? (
-                        <span className={lost ? "text-[var(--text-muted)] line-through" : "font-semibold"} title={lost ? "Plays, but no open slot that night" : undefined}>{game}</span>
+                        <span className={lost ? "text-[var(--ink-3)] line-through" : "font-semibold"} title={lost ? "Plays, but no open slot that night" : undefined}>{game}</span>
                       ) : (
-                        <span className="text-[var(--text-muted)]">·</span>
+                        <span className="text-[var(--ink-3)]">·</span>
                       )}
                     </td>
                   );
@@ -114,7 +114,7 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
             <tr>
               <td className="sticky-col text-sm font-semibold">Starts / slots</td>
               {days.map((d) => (
-                <td key={d.date} className={`num text-center text-sm ${d.past ? "opacity-50" : ""} ${!d.past && d.benched.length ? "text-[var(--warn)]" : ""}`} title={d.benched.length ? `${d.benched.length} playing on the bench` : undefined}>
+                <td key={d.date} className={`num text-center text-sm ${d.past ? "opacity-50" : ""} ${!d.past && d.benched.length ? "text-[var(--gold)]" : ""}`} title={d.benched.length ? `${d.benched.length} playing on the bench` : undefined}>
                   {d.past ? "–" : `${d.starts.length}/${d.startSlots}`}
                 </td>
               ))}
@@ -124,7 +124,7 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
           </tfoot>
         </table>
       </div>
-      <p className="text-xs text-[var(--text-secondary)]">
+      <p className="text-xs text-[var(--ink-2)]">
         Struck-through games are nights a player plays but every slot they fit is taken, so that game won&rsquo;t score. Use Auto-set week on the Lineup tab to start the best players each night.
       </p>
     </div>

@@ -15,7 +15,7 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
 
   return (
     <div className="space-y-4">
-      {full && <p className="text-sm text-[var(--text-secondary)]">The league is full. Raise the number of teams in settings to invite more friends.</p>}
+      {full && <p className="text-sm text-[var(--ink-2)]">The league is full. Raise the number of teams in settings to invite more friends.</p>}
       <form action={action} className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           Expires
@@ -58,12 +58,12 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
       )}
       {invites.length > 0 && (
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
             <tr><th className="py-1 font-normal">Made</th><th className="font-normal">Expires</th><th className="font-normal">Joined</th><th className="font-normal">Status</th><th /></tr>
           </thead>
           <tbody>
             {invites.map((i) => (
-              <tr key={i.id} className="border-t border-[var(--grid)]">
+              <tr key={i.id} className="border-t border-[var(--line)]">
                 <td className="py-1.5">{new Date(i.createdAt).toLocaleDateString()}</td>
                 <td>{i.expiresAt ? new Date(i.expiresAt).toLocaleDateString() : "Never"}</td>
                 <td className="num">{i.uses}{i.maxUses ? ` / ${i.maxUses}` : ""}</td>

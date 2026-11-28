@@ -15,7 +15,7 @@ export function SandboxSwitch({ action, accounts, current }: { action: (f: FormD
         key={current}
         onChange={() => form.current?.requestSubmit()}
         aria-label="Act as"
-        className="rounded-[10px] border border-[var(--grid)] bg-[var(--surface-2)] px-2 py-1 text-sm font-semibold"
+        className="ctl !min-h-[34px] text-sm font-semibold"
       >
         {!current && <option value="">Signed out (pick someone)</option>}
         {accounts.map((a) => (

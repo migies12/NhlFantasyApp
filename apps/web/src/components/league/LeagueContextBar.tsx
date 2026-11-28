@@ -26,21 +26,21 @@ export function LeagueContextBar({ league }: { league: LeagueContext }) {
     { href: `${base}/standings`, label: "Standings" },
   ];
   return (
-    <div className="league-context border-b border-[var(--grid)] bg-[var(--surface-1)]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 text-sm">
-        <Link href={base} className="flex min-w-0 items-center gap-2 font-semibold hover:text-[var(--blue)]">
+    <div className="league-context border-b border-[var(--line)] bg-[var(--boards)]">
+      <div className="frame flex flex-wrap items-center gap-x-5 gap-y-1 py-1 text-sm">
+        <Link href={base} className="flex min-w-0 items-center gap-2 font-bold text-[var(--ink)] hover:underline">
           {league.myTeam && <TeamLogo name={league.myTeam.name} abbrev={league.myTeam.abbrev} src={league.myTeam.logoUrl} size={22} />}
           <span className="truncate">{league.name}</span>
         </Link>
-        <nav aria-label="Your league" className="-mx-1 flex items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        <nav aria-label="Your league" className="flex items-center gap-4 overflow-x-auto [scrollbar-width:none]">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-full px-2.5 py-1 font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]">
+            <Link key={l.href} href={l.href} className="py-1.5 font-semibold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]">
               {l.label}
             </Link>
           ))}
         </nav>
         <form action={leaveLeagueAction} className="ml-auto">
-          <button type="submit" className="rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]" title="Stop showing this league on other pages">
+          <button type="submit" className="py-1.5 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]" title="Stop showing this league on other pages">
             Leave league view ×
           </button>
         </form>

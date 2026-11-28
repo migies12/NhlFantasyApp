@@ -9,7 +9,7 @@ export function DropButton({ leagueId, playerId, name, waiverDays }: { leagueId:
   return (
     <button
       disabled={busy}
-      className="text-xs underline disabled:opacity-50"
+      className="btn btn-ghost btn-sm"
       onClick={async () => {
         const where = waiverDays > 0 ? `on waivers for ${waiverDays} day${waiverDays === 1 ? "" : "s"}` : "straight into free agency";
         if (!confirm(`Drop ${name}? They go ${where}.`)) return;
@@ -35,7 +35,7 @@ export function CancelClaimButton({ leagueId, claimId }: { leagueId: string; cla
   return (
     <button
       disabled={busy}
-      className="text-xs underline disabled:opacity-50"
+      className="btn btn-ghost btn-sm"
       onClick={async () => {
         setBusy(true);
         try {

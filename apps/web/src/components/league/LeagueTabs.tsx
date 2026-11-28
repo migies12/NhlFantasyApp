@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 
 type Tab = { href: string; label: string; also?: string[] };
 
-/** Pill tabs for a league's sections; the current one is lit. */
+/** A league's section tabs: text with an ink underline on the current one. Scrolls sideways on phones. */
 export function LeagueTabs({ leagueId, canEditSettings, draftLive, myTeamId }: { leagueId: string; canEditSettings: boolean; draftLive: boolean; myTeamId: string | null }) {
   const path = usePathname();
   const base = `/leagues/${leagueId}`;

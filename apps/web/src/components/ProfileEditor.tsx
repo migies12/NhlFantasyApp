@@ -49,7 +49,7 @@ export function ProfileEditor({ profile, nhlTeams }: { profile: PublicProfile; n
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className={inputCls} />
         </label>
         <label className="block text-sm">
-          Tagline <span className="text-[var(--text-secondary)]">(your trash talk, up to 80 characters)</span>
+          Tagline <span className="text-[var(--ink-2)]">(your trash talk, up to 80 characters)</span>
           <input value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={80} placeholder="Top shelf, where mama keeps the cookies" className={inputCls} />
         </label>
         <label className="block text-sm">
@@ -71,27 +71,27 @@ export function ProfileEditor({ profile, nhlTeams }: { profile: PublicProfile; n
                 aria-pressed={accent === c.value}
                 onClick={() => setAccent(c.value)}
                 style={{ background: c.value }}
-                className={`h-7 w-7 rounded-full ${accent === c.value ? "ring-2 ring-offset-2 ring-[var(--text-primary)]" : ""}`}
+                className={`h-7 w-7 rounded-full ${accent === c.value ? "ring-2 ring-offset-2 ring-[var(--ink)]" : ""}`}
               />
             ))}
-            <input type="color" value={accent || "#0b5cad"} onChange={(e) => setAccent(e.target.value)} aria-label="Custom color" className="h-7 w-9 cursor-pointer rounded border border-[var(--grid)] bg-transparent" />
+            <input type="color" value={accent || "#0b5cad"} onChange={(e) => setAccent(e.target.value)} aria-label="Custom color" className="h-7 w-9 cursor-pointer rounded border border-[var(--line)] bg-transparent" />
             {accent && <button type="button" onClick={() => setAccent("")} className="text-xs underline">None</button>}
           </div>
         </fieldset>
         <div className="flex items-center gap-3">
           <button onClick={save} disabled={busy} className={primaryBtnCls}>{busy ? "Saving…" : "Save profile"}</button>
-          {msg && <span className="text-sm text-[var(--text-secondary)]">{msg}</span>}
+          {msg && <span className="text-sm text-[var(--ink-2)]">{msg}</span>}
         </div>
         <FormError error={error} />
       </div>
       <div>
-        <p className="mb-2 text-xs uppercase tracking-wide text-[var(--text-secondary)]">How others see you</p>
+        <p className="mb-2 text-xs uppercase tracking-wide text-[var(--ink-2)]">How others see you</p>
         <div className={cardCls} style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
           <div className="flex items-center gap-3">
             <Avatar name={name || "?"} src={image} accent={accent || null} size={48} />
             <div>
               <div className="font-semibold">{name || "Your name"}</div>
-              {favTeam && <div className="text-xs text-[var(--text-secondary)]">{favTeam.name} fan</div>}
+              {favTeam && <div className="text-xs text-[var(--ink-2)]">{favTeam.name} fan</div>}
             </div>
           </div>
           {tagline && <p className="mt-3 text-sm italic">&ldquo;{tagline}&rdquo;</p>}

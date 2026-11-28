@@ -36,30 +36,30 @@ export function WhoWins({ evaluation, left, right }: { evaluation: Evaluation; l
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span><span className="score text-2xl">{a.toFixed(0)}</span> <span className="text-[var(--text-secondary)]">{left === "You" ? "You get" : `${left} gets`}</span></span>
-        <span className="text-right"><span className="text-[var(--text-secondary)]">{right} gets</span> <span className="score text-2xl">{b.toFixed(0)}</span></span>
+        <span><span className="score text-2xl">{a.toFixed(0)}</span> <span className="text-[var(--ink-2)]">{left === "You" ? "You get" : `${left} gets`}</span></span>
+        <span className="text-right"><span className="text-[var(--ink-2)]">{right} gets</span> <span className="score text-2xl">{b.toFixed(0)}</span></span>
       </div>
-      <div className="mt-2 flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden>
-        <span className="rounded-full bg-[var(--action)]" style={{ width: `${share}%` }} />
-        <span className="flex-1 rounded-full bg-[var(--text-muted)]" />
+      <div className="mt-2 flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--glass)]" aria-hidden>
+        <span className="rounded-full bg-[var(--blue-fill)]" style={{ width: `${share}%` }} />
+        <span className="flex-1 rounded-full bg-[var(--ink-3)]" />
       </div>
       <p className="mt-2 text-sm font-semibold">{verdict}</p>
-      <p className="text-xs text-[var(--text-secondary)]">Projected rest-of-season fantasy points: each player&rsquo;s points per game so far times their NHL team&rsquo;s games left. Season points so far: {evaluation.proposer.fpts.toFixed(0)} vs {evaluation.receiver.fpts.toFixed(0)}.</p>
+      <p className="text-xs text-[var(--ink-2)]">Projected rest-of-season fantasy points: each player&rsquo;s points per game so far times their NHL team&rsquo;s games left. Season points so far: {evaluation.proposer.fpts.toFixed(0)} vs {evaluation.receiver.fpts.toFixed(0)}.</p>
     </div>
   );
 }
 
 function PlayerList({ players }: { players: (TradeValuePlayer & { nhlTeam?: string | null })[] }) {
-  if (!players.length) return <p className="text-sm text-[var(--text-secondary)]">Nobody</p>;
+  if (!players.length) return <p className="text-sm text-[var(--ink-2)]">Nobody</p>;
   return (
     <ul className="space-y-1 text-sm">
       {players.map((p) => (
         <li key={p.playerId} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 truncate">
             <Link href={`/players/${p.playerId}`} className="font-semibold hover:underline">{p.name}</Link>{" "}
-            <span className="text-xs text-[var(--text-secondary)]">{positionLabel(p.position)}{p.nhlTeam ? `, ${p.nhlTeam}` : ""}</span>
+            <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}{p.nhlTeam ? `, ${p.nhlTeam}` : ""}</span>
           </span>
-          <span className="num shrink-0 text-xs text-[var(--text-secondary)]" title="Fantasy points per game, NHL games left">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
+          <span className="num shrink-0 text-xs text-[var(--ink-2)]" title="Fantasy points per game, NHL games left">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
         </li>
       ))}
     </ul>
@@ -92,10 +92,10 @@ export function TradeCard({ trade, leagueId }: { trade: Trade; leagueId: string 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-lg font-bold">
           <Link href={`/leagues/${leagueId}/teams/${trade.proposer.id}`} className="hover:underline">{trade.proposer.name}</Link>
-          <span className="mx-2 text-[var(--text-muted)]">⇄</span>
+          <span className="mx-2 text-[var(--ink-3)]">⇄</span>
           <Link href={`/leagues/${leagueId}/teams/${trade.receiver.id}`} className="hover:underline">{trade.receiver.name}</Link>
         </h3>
-        <span className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <span className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
           {new Date(trade.resolvedAt ?? trade.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
           <span className={`badge ${st.cls}`}>{st.label}</span>
         </span>
@@ -105,7 +105,7 @@ export function TradeCard({ trade, leagueId }: { trade: Trade; leagueId: string 
         <div>
           <p className="stat-label mb-1">{trade.proposer.name} gets</p>
           <PlayerList players={withNames(ev.proposer, trade.toProposer)} />
-          {trade.drops.length > 0 && <p className="mt-1 text-xs text-[var(--text-secondary)]">and drops {trade.drops.map((d) => d.name).join(", ")}</p>}
+          {trade.drops.length > 0 && <p className="mt-1 text-xs text-[var(--ink-2)]">and drops {trade.drops.map((d) => d.name).join(", ")}</p>}
         </div>
         <div>
           <p className="stat-label mb-1">{trade.receiver.name} gets</p>
@@ -144,13 +144,13 @@ function PickList({ title, players, picked, toggle, disabled }: { title: string;
       <ul className="max-h-80 space-y-1 overflow-y-auto pr-1 text-sm">
         {[...players].sort((a, b) => b.fptsPerGame - a.fptsPerGame).map((p) => (
           <li key={p.playerId}>
-            <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2 py-1.5 ${picked.has(p.playerId) ? "bg-[var(--action-soft)]" : "hover:bg-[var(--surface-2)]"} ${disabled?.has(p.playerId) ? "opacity-40" : ""}`}>
+            <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2 py-1.5 ${picked.has(p.playerId) ? "bg-[var(--blue-soft)]" : "hover:bg-[var(--boards)]"} ${disabled?.has(p.playerId) ? "opacity-40" : ""}`}>
               <span className="flex min-w-0 items-center gap-2">
-                <input type="checkbox" className="accent-[var(--action)]" checked={picked.has(p.playerId)} disabled={disabled?.has(p.playerId)} onChange={() => toggle(p.playerId)} />
+                <input type="checkbox" className="accent-[var(--blue-fill)]" checked={picked.has(p.playerId)} disabled={disabled?.has(p.playerId)} onChange={() => toggle(p.playerId)} />
                 <span className="truncate font-medium">{p.name}</span>
-                <span className="text-xs text-[var(--text-secondary)]">{positionLabel(p.position)}</span>
+                <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}</span>
               </span>
-              <span className="num shrink-0 text-xs text-[var(--text-secondary)]">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
+              <span className="num shrink-0 text-xs text-[var(--ink-2)]">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
             </label>
           </li>
         ))}
@@ -203,7 +203,7 @@ export function TradeBuilder({ leagueId, teams, myTeamId, initialWith }: { leagu
     }
   };
 
-  if (!them) return <p className="text-sm text-[var(--text-secondary)]">There are no other teams to trade with yet.</p>;
+  if (!them) return <p className="text-sm text-[var(--ink-2)]">There are no other teams to trade with yet.</p>;
   return (
     <div className="space-y-4">
       <label className="flex flex-wrap items-center gap-2 text-sm">
@@ -236,7 +236,7 @@ export function TradeBuilder({ leagueId, teams, myTeamId, initialWith }: { leagu
       </label>
       <div className="flex items-center gap-3">
         <button className={primaryBtnCls} disabled={busy || give.size + get.size === 0} onClick={submit}>{busy ? "Sending…" : "Send offer"}</button>
-        {sent && <span className="text-sm text-[var(--text-secondary)]">Offer sent. {them.name} can accept or reject it on this page.</span>}
+        {sent && <span className="text-sm text-[var(--ink-2)]">Offer sent. {them.name} can accept or reject it on this page.</span>}
       </div>
       <FormError error={error} />
     </div>

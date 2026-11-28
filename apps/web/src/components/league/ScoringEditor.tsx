@@ -22,7 +22,7 @@ export function ScoringEditor({ leagueId, rules, inSetup }: { leagueId: string; 
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-[var(--text-secondary)]">
+      <p className="text-sm text-[var(--ink-2)]">
         {inSetup
           ? "The season hasn't started for this league, so changes apply to the whole season."
           : "Changes apply from today on. Earlier days keep the scoring they were played under."}
@@ -36,7 +36,7 @@ export function ScoringEditor({ leagueId, rules, inSetup }: { leagueId: string; 
       <ScoringFields value={(k) => draft[k] ?? ""} onChange={(k, v) => setDraft({ ...draft, [k]: v })} inputClassName="ctl" />
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={pending} className={primaryBtnCls}>{pending ? "Saving…" : "Save scoring"}</button>
-        {msg?.ok && <span className="text-sm text-[var(--text-secondary)]">{msg.text}</span>}
+        {msg?.ok && <span className="text-sm text-[var(--ink-2)]">{msg.text}</span>}
       </div>
       <FormError error={msg && !msg.ok ? msg.text : null} />
     </div>

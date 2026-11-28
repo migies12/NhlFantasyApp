@@ -106,16 +106,16 @@ function StatusBar({ state, offset, busy, onControl }: { state: DraftState; offs
   const cur = state.currentPick;
   const urgent = remaining !== null && remaining < 10_000;
   return (
-    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "border-[var(--action)]" : ""}`}>
+    <div className={`${cardCls} flex flex-wrap items-center gap-4 ${state.isMyTurn ? "border-[var(--blue-fill)]" : ""}`}>
       <div className="flex-1">
         {d.status === "complete" ? (
           <p className="font-semibold">The draft is complete. Rosters are set and the season is live.</p>
         ) : (
           <>
-            <p className="text-sm text-[var(--text-secondary)]">Round {cur?.round} · Pick {cur?.pickInRound} · #{cur?.overall} overall</p>
+            <p className="text-sm text-[var(--ink-2)]">Round {cur?.round} · Pick {cur?.pickInRound} · #{cur?.overall} overall</p>
             <p className="text-lg font-semibold">
               {state.isMyTurn ? "You're on the clock!" : `${cur?.teamName} is on the clock`}
-              {d.status === "paused" && <span className="ml-2 text-sm font-normal text-[var(--text-secondary)]">(paused by the commissioner)</span>}
+              {d.status === "paused" && <span className="ml-2 text-sm font-normal text-[var(--ink-2)]">(paused by the commissioner)</span>}
             </p>
           </>
         )}
@@ -166,22 +166,22 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
         </div>
       </div>
       {state.isCommissioner && !state.isMyTurn && canPick && (
-        <p className="mb-2 text-xs text-[var(--text-secondary)]">As commissioner you can pick for {state.currentPick?.teamName}.</p>
+        <p className="mb-2 text-xs text-[var(--ink-2)]">As commissioner you can pick for {state.currentPick?.teamName}.</p>
       )}
       {!pool ? (
-        <p className="text-sm text-[var(--text-secondary)]">Loading players…</p>
+        <p className="text-sm text-[var(--ink-2)]">Loading players…</p>
       ) : (
         <div className="max-h-[520px] overflow-y-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-[var(--surface-1)] text-left text-[var(--text-secondary)]">
+            <thead className="sticky top-0 bg-[var(--ice)] text-left text-[var(--ink-2)]">
               <tr><th className="py-1 font-normal">Rk</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">/GP</th><th /></tr>
             </thead>
             <tbody>
               {rows.map((p) => {
                 const fits = state.league.roster && slotFor(state.league.roster, onClockPositions, p.position) !== null;
                 return (
-                  <tr key={p.playerId} className="border-t border-[var(--grid)]">
-                    <td className="num py-1.5 text-[var(--text-secondary)]">{p.rank}</td>
+                  <tr key={p.playerId} className="border-t border-[var(--line)]">
+                    <td className="num py-1.5 text-[var(--ink-2)]">{p.rank}</td>
                     <td><Link href={`/players/${p.playerId}`} target="_blank" className="hover:underline">{p.name}</Link></td>
                     <td>{positionLabel(p.position)}</td>
                     <td>{p.team ?? "–"}</td>
@@ -224,8 +224,8 @@ function MyRoster({ state }: { state: DraftState }) {
         {(Object.keys(ROSTER_SLOTS) as RosterSlot[]).filter((s) => s !== "IR").flatMap((slot) =>
           Array.from({ length: state.league.roster[slot] }, (_, i) => (
             <li key={`${slot}-${i}`} className="flex gap-3">
-              <span className="w-10 text-[var(--text-secondary)]">{slot}</span>
-              <span className={bySlot.get(slot)?.[i] ? "" : "text-[var(--text-secondary)]"}>{bySlot.get(slot)?.[i] ?? "–"}</span>
+              <span className="w-10 text-[var(--ink-2)]">{slot}</span>
+              <span className={bySlot.get(slot)?.[i] ? "" : "text-[var(--ink-2)]"}>{bySlot.get(slot)?.[i] ?? "–"}</span>
             </li>
           )),
         )}
@@ -254,20 +254,20 @@ function DraftBoard({ state }: { state: DraftState }) {
             {rounds.map((r) => {
               const inRound = state.picks.filter((p) => p.round === r);
               return (
-                <tr key={r} className="border-t border-[var(--grid)]">
-                  <td className="py-1 text-[var(--text-secondary)]">R{r}</td>
+                <tr key={r} className="border-t border-[var(--line)]">
+                  <td className="py-1 text-[var(--ink-2)]">R{r}</td>
                   {d.order.map((t) => {
                     const p = inRound.find((x) => x.originalTeamId === t.id);
                     const current = p && state.currentPick?.overall === p.overall;
                     return (
-                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded bg-[var(--action)]/15" : ""}`}>
+                      <td key={t.id} className={`px-1 py-1 align-top ${current ? "rounded bg-[var(--blue-fill)]/15" : ""}`}>
                         {p?.playerName ? (
                           <span title={p.auto ? "Autopick" : ""}>
                             <span className="block truncate">{p.playerName}</span>
-                            <span className="text-[var(--text-secondary)]">{positionLabel(p.playerPosition)} · {p.playerTeam ?? "–"}{p.auto ? " · auto" : ""}</span>
+                            <span className="text-[var(--ink-2)]">{positionLabel(p.playerPosition)} · {p.playerTeam ?? "–"}{p.auto ? " · auto" : ""}</span>
                           </span>
                         ) : (
-                          <span className="text-[var(--text-secondary)]">{current ? "On the clock" : `#${p?.overall ?? ""}`}</span>
+                          <span className="text-[var(--ink-2)]">{current ? "On the clock" : `#${p?.overall ?? ""}`}</span>
                         )}
                       </td>
                     );
@@ -299,11 +299,11 @@ function DraftSetup({ state, base, onSaved, onStart, busy, error }: { state: Dra
       <div className={cardCls}>
         <p className="font-semibold">The draft hasn&apos;t started yet.</p>
         {saved ? (
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
             {saved.rounds} rounds · {PICK_CLOCKS.find((c) => c.value === saved.pickSeconds)?.label ?? "No clock"} per pick. Order: {saved.order.map((t) => t.name).join(", ")}. This page updates when the commissioner starts it.
           </p>
         ) : (
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">The commissioner hasn&apos;t set it up yet.</p>
+          <p className="mt-1 text-sm text-[var(--ink-2)]">The commissioner hasn&apos;t set it up yet.</p>
         )}
       </div>
     );
@@ -350,14 +350,14 @@ function DraftSetup({ state, base, onSaved, onStart, busy, error }: { state: Dra
         <ol className="space-y-1 text-sm">
           {order.map((id, i) => (
             <li key={id} className="flex items-center gap-2">
-              <span className="num w-6 text-[var(--text-secondary)]">{i + 1}</span>
+              <span className="num w-6 text-[var(--ink-2)]">{i + 1}</span>
               <span className="flex-1">{teamName.get(id)}</span>
               <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="px-1 disabled:opacity-30" aria-label="Move up">↑</button>
               <button type="button" onClick={() => move(i, 1)} disabled={i === order.length - 1} className="px-1 disabled:opacity-30" aria-label="Move down">↓</button>
             </li>
           ))}
         </ol>
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">Snake format: the order reverses every round. Teams that join later are added to the end.</p>
+        <p className="mt-2 text-xs text-[var(--ink-2)]">Snake format: the order reverses every round. Teams that join later are added to the end.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => save(order)} className={btnCls}>Save setup</button>
@@ -369,9 +369,9 @@ function DraftSetup({ state, base, onSaved, onStart, busy, error }: { state: Dra
         >
           Start draft
         </button>
-        {msg && <span className="text-sm text-[var(--text-secondary)]">{msg}</span>}
+        {msg && <span className="text-sm text-[var(--ink-2)]">{msg}</span>}
       </div>
-      {state.teams.length < 2 && <p className="text-sm text-[var(--text-secondary)]">Invite at least one friend before starting.</p>}
+      {state.teams.length < 2 && <p className="text-sm text-[var(--ink-2)]">Invite at least one friend before starting.</p>}
       <FormError error={err ?? error} />
     </div>
   );

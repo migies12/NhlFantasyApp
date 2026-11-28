@@ -62,7 +62,7 @@ export function SettingsForm({ leagueId, name, settings, teamCount }: { leagueId
             <input type="checkbox" name="allowTies" defaultChecked={settings.h2h.allowTies} /> Allow tied weeks (half a win each)
           </label>
         </div>
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">Locked once week 1 starts.</p>
+        <p className="mt-2 text-xs text-[var(--ink-2)]">Locked once week 1 starts.</p>
       </fieldset>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Roster spots per team</legend>
@@ -74,11 +74,11 @@ export function SettingsForm({ leagueId, name, settings, teamCount }: { leagueId
             </label>
           ))}
         </div>
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">Saved now and used when the draft and lineups arrive.</p>
+        <p className="mt-2 text-xs text-[var(--ink-2)]">Saved now and used when the draft and lineups arrive.</p>
       </fieldset>
       <div className="flex items-center gap-3">
         <button disabled={pending} className={primaryBtnCls}>{pending ? "Saving…" : "Save settings"}</button>
-        {state?.ok && <span className="text-sm text-[var(--text-secondary)]">Saved.</span>}
+        {state?.ok && <span className="text-sm text-[var(--ink-2)]">Saved.</span>}
       </div>
       <FormError error={state?.ok === false ? state.error : null} />
     </form>
