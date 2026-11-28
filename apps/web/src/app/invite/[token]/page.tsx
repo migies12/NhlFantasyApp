@@ -41,7 +41,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <div className="space-y-2">
           <Link href={`/sign-in?mode=sign-up&next=${encodeURIComponent(`/invite/${token}`)}`} className={`${primaryBtnCls} block text-center`}>Create an account to join</Link>
           <p className="text-center text-sm text-[var(--ink-2)]">
-            Have one? <Link href={`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`} className="underline">Sign in</Link>
+            Have one? <Link href={`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`} className="link">Sign in</Link>
           </p>
         </div>
       )}

@@ -101,7 +101,7 @@ export function StatLinesTable({ rows, goalie, kind }: { rows: StatLineRow[]; go
             const f = fpts(r);
             const avgToi = perGame ? (r.gp ? r.toiSeconds / r.gp : null) : r.toiSeconds;
             return (
-              <tr key={r.key} className={r.total ? "font-semibold" : undefined}>
+              <tr key={r.key} className={r.total ? "font-semibold" : r.ours ? "now" : undefined}>
                 <td className="sticky-col whitespace-nowrap">
                   {r.label}
                   {r.ours && <span className="badge badge-soft ml-2" title="Kept up to date from every game we've processed">Live</span>}
@@ -130,7 +130,7 @@ export function StatLinesTable({ rows, goalie, kind }: { rows: StatLineRow[]; go
                     <td className="r">{avgToi == null ? "–" : toi(avgToi)}</td>
                   </>
                 )}
-                <td className={`r font-display font-bold ${f > 0 ? "text-win" : ""}`}>{f.toFixed(1)}</td>
+                <td className={`r font-display text-[17px] font-extrabold ${f === 0 ? "zero" : ""}`}>{f.toFixed(1)}</td>
                 {perGame && <td className="r">{r.gp ? (f / r.gp).toFixed(2) : "–"}</td>}
               </tr>
             );

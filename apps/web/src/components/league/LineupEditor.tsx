@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { callApi } from "@/lib/client-api";
+import { gameText, isLive } from "@/lib/games";
 import { Jersey } from "../Jersey";
 import { DropButton } from "./LeagueMoveButtons";
 import { btnCls, FormError, primaryBtnCls } from "../ui";
@@ -18,21 +19,8 @@ const GROUP: Record<RosterSlot, string> = { C: "Forwards", LW: "Forwards", RW: "
 const shift = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const dayLabel = (d: string, today: string) =>
   d === today ? "Today" : d === shift(today, 1) ? "Tomorrow" : d === shift(today, -1) ? "Yesterday" : new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const gameTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
-
 type Row = LineupView["players"][number];
-type Game = NonNullable<Row["game"]>;
-
-const isFinal = (g: Game) => g.state === "OFF" || g.state === "FINAL";
-export const isLive = (g: Game | null | undefined) => !!g && g.started && !isFinal(g);
-export function gameText(g: Game | null | undefined) {
-  if (!g) return "No game";
-  const vs = `${g.home ? "vs" : "at"} ${g.opponent}`;
-  if (!g.started) return `${vs}, ${g.start ? gameTime(g.start) : "time TBD"}`;
-  if (isFinal(g)) return `${vs}, final${g.score ? ` ${g.score}` : ""}`;
-  return `${vs}, ${g.score ?? "started"}`;
-}
-const gameCls = (g: Game | null | undefined) => `game${!g ? " none" : isLive(g) ? " live" : ""}`;
+const gameCls = (g: Row["game"]) => `game${!g ? " none" : isLive(g) ? " live" : ""}`;
 
 type Option = { slot: RosterSlot; with: Row | null };
 

@@ -9,7 +9,7 @@ import { ShotMap, type Shot } from "@/components/ShotMap";
 import { StarterBadge, TeamLogo, UNIT_HELP, UnitBadge } from "@/components/Badges";
 import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
 import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
-import { teamColor } from "@/lib/teamColors";
+import { PlayerCard } from "@/components/PlayerCard";
 import { fmtPct, pct, per60, toi } from "@/lib/format";
 import { StatLinesTable, type StatLineRow } from "@/components/PlayerTables";
 
@@ -121,60 +121,61 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
   if (careerRows.length > 1) careerRows.push(sum(careerRows, { key: "total", label: "Career", sub: `${careerRows.length} seasons`, total: true }));
 
   const goalieTotals = gameRows.reduce((a, g) => ({ w: a.w + (g.wins ?? 0), sa: a.sa + (g.shotsAgainst ?? 0), sv: a.sv + (g.saves ?? 0), ga: a.ga + (g.goalsAgainst ?? 0), so: a.so + (g.shutouts ?? 0) }), { w: 0, sa: 0, sv: 0, ga: 0, so: 0 });
-  const heroStats: [string, string | number][] = isGoalie
+  const games = `${totals.gp} game${totals.gp === 1 ? "" : "s"}`;
+  // The card back's four big stats, for the season shown.
+  const figs: [string, string | number, string?][] = isGoalie
     ? [
-        ["Games", totals.gp],
-        ["Wins", goalieTotals.w],
-        ["Save %", goalieTotals.sa ? (goalieTotals.sv / goalieTotals.sa).toFixed(3).replace(/^0/, "") : "–"],
-        ["GAA", totals.toi ? ((goalieTotals.ga * 3600) / totals.toi).toFixed(2) : "–"],
-        ["Shutouts", goalieTotals.so],
-        ["TOI / game", totals.gp ? toi(totals.toi / totals.gp) : "–"],
+        [goalieTotals.sa ? (goalieTotals.sv / goalieTotals.sa).toFixed(3).replace(/^0/, "") : "–", "", "Save percentage"],
+        [totals.toi ? ((goalieTotals.ga * 3600) / totals.toi).toFixed(2) : "–", "", "Goals against average"],
+        [String(goalieTotals.w), `Wins in ${games}`],
+        [String(goalieTotals.so), "Shutouts"],
       ]
     : [
-        ["Games", totals.gp],
-        ["Goals", totals.g],
-        ["Assists", totals.a],
-        ["Points", totals.p],
-        ["Shots", totals.s],
-        ["TOI / game", totals.gp ? toi(totals.toi / totals.gp) : "–"],
+        [String(totals.p), `Points in ${games}`],
+        [String(totals.g), "Goals"],
+        [String(totals.s), "Shots on goal"],
+        [totals.gp ? toi(totals.toi / totals.gp) : "–", "Time on ice per game"],
       ];
+  const age = p.players.birthDate ? Math.floor((Date.now() - Date.parse(`${p.players.birthDate}T12:00:00Z`)) / (365.25 * 864e5)) : null;
+  const posName = POSITION_NAME[p.players.position] ?? p.players.position;
+  const hand = p.players.shootsCatches === "L" ? "left" : p.players.shootsCatches === "R" ? "right" : null;
+  const fullName = `${p.players.firstName} ${p.players.lastName}`;
 
   return (
-    <div className="space-y-8">
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--ice)] p-5 sm:p-6">
-        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: teamColor(p.teams?.abbrev) }} />
-        <div className="flex flex-wrap items-center gap-5">
-          {p.players.headshotUrl && <img src={p.players.headshotUrl} alt="" className="h-24 w-24 rounded-full bg-[var(--boards)] ring-2 ring-[var(--line)]" />}
-          <div className="mr-auto min-w-0">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-2)]">
-              {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}
-              <span>{POSITION_NAME[p.players.position] ?? p.players.position}</span>
-              {fantasyPos.includes("/") && <span className="badge badge-soft" title="Fantasy eligibility, from how he's been used this season and last (faceoffs taken per game)">Fantasy {positionLabel(fantasyPos)}</span>}
-              {p.players.birthDate && <span>Born {p.players.birthDate}</span>}
-              {p.teams && <DailyFaceoffLink teamName={p.teams.name} compact />}
-            </p>
-            <h1 className="page-title mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span>{p.players.firstName} {p.players.lastName}</span>
-              <span className="flex gap-1.5 text-base">
-                {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
-                {outlook && <StarterBadge status={outlook.me.status} />}
-              </span>
-            </h1>
-          </div>
-          {p.players.sweaterNumber != null && (
-            <span aria-label={`Number ${p.players.sweaterNumber}`} className="font-display text-7xl font-extrabold leading-none tracking-tight sm:text-8xl" style={{ color: teamColor(p.teams?.abbrev), WebkitTextStroke: "1px rgba(0,0,0,0.08)" }}>
-              {p.players.sweaterNumber}
-            </span>
-          )}
-        </div>
-        <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)] sm:grid-cols-6">
-          {heroStats.map(([k, v]) => (
-            <div key={k as string} className="bg-[var(--ice)] px-4 py-3">
-              <dt className="stat-label">{k}</dt>
-              <dd className="big-stat mt-1">{v}</dd>
+    <div className="grid items-start gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
+      <div className="max-w-[280px] lg:sticky lg:top-24 lg:max-w-none">
+        <PlayerCard
+          name={fullName}
+          number={p.players.sweaterNumber}
+          team={p.teams?.abbrev}
+          flag={positionLabel(fantasyPos || p.players.position)}
+          line={[p.teams?.name ?? "No team", hand ? `${isGoalie ? "catches" : "shoots"} ${hand}` : null].filter(Boolean).join(", ")}
+        />
+      </div>
+      <div className="min-w-0 space-y-7">
+      <div>
+        <h1 className="page-title flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span>{fullName}</span>
+          <span className="flex gap-1.5 text-base">
+            {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
+            {outlook && <StarterBadge status={outlook.me.status} />}
+          </span>
+        </h1>
+        <p className="mb-5 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-2)]">
+          <span>{[posName, age != null ? String(age) : null].filter(Boolean).join(", ")}{p.players.sweaterNumber != null ? `, #${p.players.sweaterNumber}` : ""}</span>
+          {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}
+          {fantasyPos.includes("/") && <span className="badge badge-soft" title="Fantasy eligibility, from how he's been used this season and last (faceoffs taken per game)">Fantasy {positionLabel(fantasyPos)}</span>}
+          {p.teams && <DailyFaceoffLink teamName={p.teams.name} compact />}
+        </p>
+        <div className="figs" aria-label={`${seasonLabel(season)} season`}>
+          {figs.map(([v, label, title]) => (
+            <div key={title ?? label}>
+              <b>{v}</b>
+              <span title={title}>{label || title}</span>
             </div>
           ))}
-        </dl>
+        </div>
+        <p className="mt-2 text-[13px] text-[var(--ink-3)]">{seasonLabel(season)} regular season{totals.gp ? "" : ": no games yet"}.</p>
       </div>
 
       <nav className="tabs" aria-label="Player sections">
@@ -279,6 +280,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
           <div className="panel"><ShotMap shots={shots} /></div>
         </section>
       )}
+      </div>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export default async function LeaguePlayersPage({ params, searchParams }: { para
     <div className="space-y-4">
       <div>
         <h1 className="page-title">Players</h1>
-        <p className="text-sm text-[var(--ink-2)]">Ranked by your league&apos;s scoring. <Link href={`/leagues/${id}/waivers`} className="underline">Waivers and recent moves</Link></p>
+        <p className="text-sm text-[var(--ink-2)]">Ranked by your league&apos;s scoring. <Link href={`/leagues/${id}/waivers`} className="link">Waivers and recent moves</Link></p>
       </div>
       <section className={cardCls}>
         <PlayersBrowser

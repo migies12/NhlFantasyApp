@@ -18,7 +18,7 @@ export default async function LeagueSettingsPage({ params }: { params: Promise<{
   });
   const { league, permissions } = view;
   if (!permissions.editSettings) {
-    return <p className="text-sm">Only the commissioner can change league settings. <Link href={`/leagues/${id}`} className="underline">Back to the league</Link></p>;
+    return <p className="text-sm">Only the commissioner can change league settings. <Link href={`/leagues/${id}`} className="link">Back to the league</Link></p>;
   }
   return (
     <div className="max-w-3xl space-y-6">

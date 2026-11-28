@@ -18,7 +18,7 @@ export function ScoringFields({ value, onChange, inputClassName }: { value: (k: 
                     {SCORABLE_STATS[k]}
                     {untracked && <span className="ml-1 text-xs">(not tracked yet)</span>}
                   </span>
-                  <input type="number" step="0.05" value={value(k)} placeholder="0" onChange={(e) => onChange(k, e.target.value)} className={`${inputClassName} num w-24 text-right font-display text-base font-bold`} />
+                  <input type="number" step="0.05" value={value(k)} placeholder="0" onChange={(e) => onChange(k, e.target.value)} className={`${inputClassName} num w-24 text-right font-display text-base font-extrabold`} />
                 </label>
               );
             })}

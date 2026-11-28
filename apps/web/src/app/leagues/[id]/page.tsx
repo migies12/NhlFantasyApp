@@ -1,10 +1,11 @@
 import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
-import { championOf, getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites, positionLabel, withEligibility } from "@nhl/league";
+import { championOf, getLeagueView, getMatchup, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites, positionLabel, withEligibility } from "@nhl/league";
 import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
 import { StandingsTable } from "@/components/league/StandingsTable";
+import { CentreIce, iceFromMatchup } from "@/components/league/CentreIce";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { cardCls } from "@/components/ui";
 import { skaterLine } from "@/lib/fantasy";
@@ -43,54 +44,30 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   const championId = league.status === "complete" ? await championOf(db, id) : null;
   const champion = championId ? teams.find((t) => t.id === championId) ?? null : null;
   const myMatchup = board?.matchups.find((m) => m.home?.mine || m.away?.mine) ?? null;
+  const myTeamId = teams.find((t) => t.mine)?.id ?? null;
+  const full = myMatchup ? await getMatchup(db, id, myMatchup.id, user.id).catch(() => null) : null;
+  const ice = full ? iceFromMatchup(full, myTeamId, standings) : null;
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-8">
       {champion && (
-        <Link href={`/leagues/${id}/playoffs`} className={`${cardCls} flex items-center gap-3 border-2 border-[var(--blue-fill)]`}>
+        <Link href={`/leagues/${id}/playoffs`} className="notice flex items-center gap-3 !border-l-[var(--gold)]">
           <span className="text-2xl" aria-hidden>🏆</span>
-          <span className="font-display text-lg font-bold">{champion.name} won the league</span>
+          <span className="font-display text-2xl font-black">{champion.name} won the league</span>
         </Link>
       )}
-      {myMatchup && board?.week && (() => {
-        const hp = myMatchup.homePoints, ap = myMatchup.awayPoints ?? 0;
-        const live = !board.week.final && board.today >= board.week.start;
-        return (
-          <Link href={`/leagues/${id}/matchups/${myMatchup.id}`} className="block rounded-[18px] border border-[var(--line)] bg-gradient-to-b from-[var(--boards)] to-[var(--ice)] p-4 hover:border-[var(--ink-3)] sm:p-5">
-            <div className="flex items-center justify-between gap-2 text-sm text-[var(--ink-2)]">
-              {board.week.final ? <span className="badge badge-soft">Final</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span className="badge badge-soft">Up next</span>}
-              <span>Your {board.week.kind === "playoff" ? "playoff " : ""}matchup, week {board.week.week}</span>
-            </div>
-            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-              <span className="flex min-w-0 items-center gap-3">
-                {myMatchup.home && <TeamLogo name={myMatchup.home.name} abbrev={myMatchup.home.abbrev} src={myMatchup.home.logoUrl} size={44} />}
-                <span className="truncate font-display text-xl font-bold">{myMatchup.home?.name}</span>
-              </span>
-              <span className="score flex items-center gap-2 text-4xl sm:text-5xl">
-                <span className={ap > hp ? "text-[var(--ink-3)]" : ""}>{hp.toFixed(1)}</span>
-                <span className="text-lg text-[var(--ink-3)]">–</span>
-                <span className={hp > ap ? "text-[var(--ink-3)]" : ""}>{myMatchup.awayPoints == null ? "–" : ap.toFixed(1)}</span>
-              </span>
-              <span className="flex min-w-0 flex-row-reverse items-center gap-3 text-right">
-                {myMatchup.away && <TeamLogo name={myMatchup.away.name} abbrev={myMatchup.away.abbrev} src={myMatchup.away.logoUrl} size={44} />}
-                <span className="truncate font-display text-xl font-bold">{myMatchup.away?.name ?? "Bye"}</span>
-              </span>
-            </div>
-            {myMatchup.projection && (
-              <p className="mt-2 text-center text-sm text-[var(--ink-2)]">
-                Projected <span className="num font-semibold text-[var(--ink)]">{myMatchup.projection.projected[0].toFixed(1)} – {myMatchup.projection.projected[1].toFixed(1)}</span>
-                {" · "}win chance <span className="num font-semibold text-[var(--ink)]">{Math.round(100 * (myMatchup.home?.mine ? myMatchup.projection.winChance : 1 - myMatchup.projection.winChance))}%</span> for you
-              </p>
-            )}
-          </Link>
-        );
-      })()}
+      {ice && full && (
+        <section className="space-y-3">
+          <h2 className="section-title">Your {full.week.kind === "playoff" ? "playoff " : ""}matchup</h2>
+          <CentreIce {...ice} href={`/leagues/${id}/matchups/${full.id}`} label={`${ice.week} matchup. Open the full matchup`} />
+        </section>
+      )}
 
       {standings && board?.week && (
         <section>
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h2 className="section-title">Standings</h2>
-            <Link href={`/leagues/${id}/standings`} className="text-sm text-[var(--blue)] hover:underline">Full standings →</Link>
+            <Link href={`/leagues/${id}/standings`} className="link text-sm font-semibold">Full standings</Link>
           </div>
           <StandingsTable leagueId={id} data={standings} />
         </section>
@@ -169,48 +146,48 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
       <section className={cardCls}>
         <h2 className="section-title mb-1">Top skaters with this league&apos;s scoring</h2>
         <p className="mb-3 text-xs text-[var(--ink-2)]">Season to date, every NHL skater. See the Players page for who&apos;s available.</p>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
-            <tr><th className="py-1 font-normal">#</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
+        <div className="table-wrap"><table className="stat-table">
+          <thead>
+            <tr><th className="r">#</th><th>Player</th><th title="Position">Pos</th><th>Team</th><th className="r" title="Games played">GP</th><th className="r" title="Fantasy points">FPTS</th><th className="r" title="Fantasy points per game">FP/G</th></tr>
           </thead>
           <tbody>
             {top.map((r) => (
-              <tr key={r.playerId} className="border-t border-[var(--line)]">
-                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
-                <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
+              <tr key={r.playerId}>
+                <td className="r text-[var(--ink-3)]">{r.rank}</td>
+                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link></td>
                 <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
-                <td className="num text-right">{r.gp}</td>
-                <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>
-                <td className="num text-right">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
+                <td className="r">{r.gp}</td>
+                <td className="r font-semibold">{r.fantasyPoints.toFixed(1)}</td>
+                <td className="r">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <section className={cardCls}>
         <h2 className="section-title mb-1">Top goalies with this league&apos;s scoring</h2>
         <p className="mb-3 text-xs text-[var(--ink-2)]">Season to date. Goalies score only on the goalie section of your scoring.</p>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
-            <tr><th className="py-1 font-normal">#</th><th className="font-normal">Goalie</th><th className="font-normal">Team</th><th className="text-right font-normal">GP</th><th className="text-right font-normal">W</th><th className="text-right font-normal">SV%</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">FPTS/GP</th></tr>
+        <div className="table-wrap"><table className="stat-table">
+          <thead>
+            <tr><th className="r">#</th><th>Goalie</th><th>Team</th><th className="r" title="Games played">GP</th><th className="r" title="Wins">W</th><th className="r" title="Save percentage">SV%</th><th className="r" title="Fantasy points">FPTS</th><th className="r" title="Fantasy points per game">FP/G</th></tr>
           </thead>
           <tbody>
             {topGoalies.map((r) => (
-              <tr key={r.playerId} className="border-t border-[var(--line)]">
-                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
-                <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
+              <tr key={r.playerId}>
+                <td className="r text-[var(--ink-3)]">{r.rank}</td>
+                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link></td>
                 <td>{r.team ?? "–"}</td>
-                <td className="num text-right">{r.gp}</td>
-                <td className="num text-right">{r.wins}</td>
-                <td className="num text-right">{r.shotsAgainst ? (r.saves / r.shotsAgainst).toFixed(3).replace(/^0/, "") : "–"}</td>
-                <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>
-                <td className="num text-right">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
+                <td className="r">{r.gp}</td>
+                <td className="r">{r.wins}</td>
+                <td className="r">{r.shotsAgainst ? (r.saves / r.shotsAgainst).toFixed(3).replace(/^0/, "") : "–"}</td>
+                <td className="r font-semibold">{r.fantasyPoints.toFixed(1)}</td>
+                <td className="r">{r.gp ? (r.fantasyPoints / r.gp).toFixed(2) : "–"}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );

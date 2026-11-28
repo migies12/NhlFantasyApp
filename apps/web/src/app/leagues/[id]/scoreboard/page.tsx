@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { TeamLogo } from "@/components/Avatar";
-import { cardCls } from "@/components/ui";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
 
@@ -34,36 +33,43 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
       <div>
         <h1 className="page-title">Scoreboard</h1>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {w.week > 1 && <Link href={`?week=${w.week - 1}`} className="btn btn-sm" aria-label="Previous week">←</Link>}
-        <span className="font-display text-xl font-bold">{w.kind === "playoff" ? "Playoffs · " : ""}Week {w.week}</span>
-        <span className="text-sm text-[var(--ink-2)]">{fmt(w.start)} – {fmt(w.end)} · {w.final ? "Final" : sb.today < w.start ? "Upcoming" : "Live"}</span>
-        {w.week < sb.weeks.length && <Link href={`?week=${w.week + 1}`} className="btn btn-sm" aria-label="Next week">→</Link>}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="stepper">
+          {w.week > 1 ? <Link href={`?week=${w.week - 1}`} aria-label="Previous week">‹</Link> : <span aria-hidden>‹</span>}
+          <span className="stepper-label">{w.kind === "playoff" ? "Playoffs, w" : "W"}eek {w.week}</span>
+          {w.week < sb.weeks.length ? <Link href={`?week=${w.week + 1}`} aria-label="Next week">›</Link> : <span aria-hidden>›</span>}
+        </div>
+        <span className="text-sm text-[var(--ink-2)]">{fmt(w.start)} – {fmt(w.end)}, {w.final ? "final" : sb.today < w.start ? "upcoming" : "in progress"}</span>
       </div>
-      {sb.matchups.length === 0 && <p className="text-sm text-[var(--ink-2)]">{w.kind === "playoff" ? "Playoff matchups are set from the final standings." : "No matchups."}</p>}
-      <div className="grid gap-3 md:grid-cols-2">
+      {sb.matchups.length === 0 && <p className="text-[var(--ink-2)]">{w.kind === "playoff" ? "Playoff matchups are set from the final standings." : "No matchups."}</p>}
+      <div className="grid gap-x-8 md:grid-cols-2">
         {sb.matchups.map((m) => {
           const hp = m.homePoints ?? 0, ap = m.awayPoints ?? 0;
           const side = (t: typeof m.home, pts: number | null, ahead: boolean, won: boolean) => (
             <div className="flex items-center gap-3">
-              {t ? <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} size={32} /> : <span className="w-8" />}
-              <span className="flex-1 truncate font-semibold">{t?.name ?? "Bye"}{t?.mine && <span className="badge badge-soft ml-2">You</span>}{won && <span className="badge badge-win ml-2">W</span>}</span>
-              <span className={`score text-2xl ${ahead ? "" : "text-[var(--ink-3)]"}`}>{pts == null ? "–" : pts.toFixed(1)}</span>
+              {t ? <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} size={30} /> : <span className="w-[30px]" />}
+              <span className="min-w-0 flex-1 truncate">
+                <span className="player-name-sm">{t?.name ?? "Bye"}</span>
+                {t?.mine && <span className="badge badge-ink ml-2 align-[3px]">You</span>}
+                {won && <span className="badge badge-win ml-2 align-[3px]">W</span>}
+              </span>
+              <span className={`score text-[34px] ${ahead ? "" : "text-[var(--ink-2)]"}`}>{pts == null ? "–" : pts.toFixed(1)}</span>
             </div>
           );
           const live = !m.final && sb.today >= w.start;
+          const mine = m.home?.mine || m.away?.mine;
           return (
-            <Link key={m.id} href={`/leagues/${id}/matchups/${m.id}`} className={`${cardCls} block space-y-2.5 hover:border-[var(--ink-3)] ${m.home?.mine || m.away?.mine ? "panel-hot" : ""}`}>
+            <Link key={m.id} href={`/leagues/${id}/matchups/${m.id}`} className={`group block space-y-2 py-4 ${mine ? "border-t-2 border-[var(--ink)]" : "border-t border-[var(--line)]"}`}>
               {side(m.home, m.homePoints, hp >= ap, m.final && m.winnerTeamId === m.home?.id)}
               {side(m.away, m.awayPoints, ap >= hp, m.final && !!m.away && m.winnerTeamId === m.away.id)}
-              <div className="flex items-center justify-between border-t border-[var(--line)] pt-2 text-xs text-[var(--ink-2)]">
-                {m.final ? <span>{m.isTie ? "Final, tie" : "Final"}</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span>Starts {fmt(w.start)}</span>}
+              <div className="flex items-center justify-between gap-3 pt-1 text-[13px] text-[var(--ink-2)]">
+                {m.final ? <span>{m.isTie ? "Final, tie" : "Final"}</span> : live ? <span className="live-pill !text-[13px]"><span className="live-dot" />Live</span> : <span>Starts {fmt(w.start)}</span>}
                 {m.projection ? (
                   <span className="num" title="Projected final score and each team's chance to win (top team first)">
-                    Proj {m.projection.projected[0].toFixed(0)}–{m.projection.projected[1].toFixed(0)} · win {Math.round(100 * m.projection.winChance)}–{100 - Math.round(100 * m.projection.winChance)}%
+                    Projected {m.projection.projected[0].toFixed(0)}–{m.projection.projected[1].toFixed(0)}, win {Math.round(100 * m.projection.winChance)}–{100 - Math.round(100 * m.projection.winChance)}%
                   </span>
                 ) : (
-                  <span>Matchup details →</span>
+                  <span className="group-hover:underline">Matchup details</span>
                 )}
               </div>
             </Link>

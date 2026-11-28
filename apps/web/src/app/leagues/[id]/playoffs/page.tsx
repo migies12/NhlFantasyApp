@@ -2,7 +2,6 @@ import { getPlayoffs, isLeagueError, type PlayoffsView } from "@nhl/league";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TeamLogo } from "@/components/Avatar";
-import { cardCls } from "@/components/ui";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
 
@@ -14,11 +13,11 @@ type T = NonNullable<PlayoffsView["champion"]>;
 function TeamLine({ t, pts, won }: { t: T | null; pts?: number; won?: boolean }) {
   if (!t) return <div className="flex h-9 items-center text-sm text-[var(--ink-2)]">To be decided</div>;
   return (
-    <div className={`flex h-9 items-center gap-2 ${won ? "font-bold" : ""} ${t.mine ? "text-[var(--blue-fill)]" : ""}`}>
-      <span className="w-5 text-right text-xs text-[var(--ink-2)]">{t.seed}</span>
+    <div className={`flex h-9 items-center gap-2 ${won ? "" : "text-[var(--ink-2)]"}`}>
+      <span className="w-5 text-right text-[13px] text-[var(--ink-3)]" title="Seed">{t.seed}</span>
       <TeamLogo name={t.name} abbrev={t.abbrev} src={t.logoUrl} size={24} />
-      <span className="flex-1 truncate">{t.name}</span>
-      {pts !== undefined && <span className="tabular-nums">{pts.toFixed(1)}</span>}
+      <span className="player-name-sm flex-1 truncate">{t.name}{t.mine && <span className="badge badge-ink ml-2 align-[3px] font-sans">You</span>}</span>
+      {pts !== undefined && <span className="score text-xl">{pts.toFixed(1)}</span>}
     </div>
   );
 }
@@ -44,12 +43,12 @@ function SlotCard({ leagueId, s, label }: { leagueId: string; s: Slot | null; la
       </>
     );
   const body = (
-    <div className={`${cardCls} w-64 space-y-1`}>
-      {label && <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">{label}</p>}
+    <div className="w-64 space-y-1 border-t-2 border-[var(--ink)] py-2.5">
+      {label && <p className="text-[13px] font-semibold text-[var(--ink-2)]">{label}</p>}
       {inner}
     </div>
   );
-  return "matchupId" in s ? <Link href={`/leagues/${leagueId}/matchups/${s.matchupId}`} className="block hover:opacity-90">{body}</Link> : body;
+  return "matchupId" in s ? <Link href={`/leagues/${leagueId}/matchups/${s.matchupId}`} className="block hover:[&_.player-name-sm]:underline">{body}</Link> : body;
 }
 
 export default async function PlayoffsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -70,17 +69,17 @@ export default async function PlayoffsPage({ params }: { params: Promise<{ id: s
         </p>
       </div>
       {p.champion && (
-        <section className={`${cardCls} flex items-center gap-4 border-2 border-[var(--blue-fill)]`}>
+        <section className="notice flex items-center gap-4 !border-l-[var(--gold)]">
           <span className="text-4xl" aria-hidden>🏆</span>
           <TeamLogo name={p.champion.name} abbrev={p.champion.abbrev} src={p.champion.logoUrl} size={56} />
           <div>
             <p className="text-sm text-[var(--ink-2)]">League champion</p>
-            <p className="font-display text-2xl font-bold">{p.champion.name}</p>
+            <p className="font-display text-3xl font-black">{p.champion.name}</p>
           </div>
         </section>
       )}
       {p.playoffTeams > 0 && p.rounds[0]?.slots.every((x) => "pending" in x || "bye" in x) && (
-        <section className={cardCls}>
+        <section className="panel">
           <h2 className="section-title mb-2">If the season ended today</h2>
           <ol className="grid gap-1 sm:grid-cols-2">
             {p.seeds.map((x) => <li key={x.seed}><TeamLine t={x.team} /></li>)}

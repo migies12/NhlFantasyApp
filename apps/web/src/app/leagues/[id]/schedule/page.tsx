@@ -43,11 +43,11 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
 
       <div className="grid gap-4 md:grid-cols-2">
         {s.weeks.map((w) => (
-          <section key={w.week} className={`${cardCls} ${w.week === s.currentWeek ? "ring-2 ring-[var(--blue-fill)]" : ""}`}>
+          <section key={w.week} className={`${cardCls} ${w.week === s.currentWeek ? "panel-hot" : ""}`}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <h2 className="section-title">
                 {w.kind === "playoff" ? "Playoffs · " : ""}Week {w.week}
-                {w.week === s.currentWeek && <span className="badge badge-action ml-2">{s.started ? "This week" : "Up next"}</span>}
+                {w.week === s.currentWeek && <span className="badge badge-ink ml-2 align-[6px] font-sans">{s.started ? "This week" : "Up next"}</span>}
               </h2>
               <span className="text-sm text-[var(--ink-2)]">{fmt(w.start)} – {fmt(w.end)}</span>
             </div>
@@ -58,7 +58,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                 {w.matchups.map((m) => {
                   const mine = m.home?.mine || m.away?.mine;
                   return (
-                    <li key={m.id}><Link href={`/leagues/${id}/matchups/${m.id}`} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-[var(--boards)] ${mine ? "bg-[var(--boards)] font-semibold" : ""}`}>
+                    <li key={m.id}><Link href={`/leagues/${id}/matchups/${m.id}`} className={`flex items-center gap-2 rounded-[3px] px-2 py-1.5 text-sm hover:bg-[var(--boards)] ${mine ? "bg-[var(--boards)] font-semibold" : ""}`}>
                       <span className="flex flex-1 items-center gap-2 truncate">
                         {m.home && <TeamLogo name={m.home.name} abbrev={m.home.abbrev} src={m.home.logoUrl} size={24} />}
                         <span className="truncate">{m.home?.name}</span>

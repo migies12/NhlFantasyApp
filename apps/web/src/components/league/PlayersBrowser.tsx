@@ -105,29 +105,29 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
         </div>
       )}
 
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
-          <tr><th className="py-1 font-normal">Rk</th><th className="font-normal">Player</th><th className="font-normal">Pos</th><th className="font-normal">NHL</th>{playing && <th className="font-normal">Game</th>}<th className="text-right font-normal">GP</th><th className="text-right font-normal">FPTS</th><th className="text-right font-normal">/GP</th><th className="pl-4 font-normal">Status</th><th /></tr>
+      <div className="table-wrap"><table className="stat-table">
+        <thead>
+          <tr><th className="r" title="Rank by fantasy points">Rk</th><th>Player</th><th title="Position">Pos</th><th>NHL</th>{playing && <th>Game</th>}<th className="r" title="Games played">GP</th><th className="r" title="Fantasy points">FPTS</th><th className="r" title="Fantasy points per game">FP/G</th><th>Status</th><th /></tr>
         </thead>
         <tbody>
           {list.map((r) => {
             const a = r.availability;
             return (
-              <tr key={r.playerId} className="border-t border-[var(--line)]">
-                <td className="num py-1.5 text-[var(--ink-2)]">{r.rank}</td>
-                <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
+              <tr key={r.playerId}>
+                <td className="r text-[var(--ink-3)]">{r.rank}</td>
+                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link></td>
                 <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
                 {playing && <td className="whitespace-nowrap">{r.team && playing[r.team] ? <GameCell g={playing[r.team]!} /> : "–"}</td>}
-                <td className="num text-right">{r.gp}</td>
-                <td className="num text-right font-medium">{r.fpts.toFixed(1)}</td>
-                <td className="num text-right">{r.fptsPerGame.toFixed(2)}</td>
-                <td className="pl-4 text-[var(--ink-2)]">
+                <td className="r">{r.gp}</td>
+                <td className="r font-semibold">{r.fpts.toFixed(1)}</td>
+                <td className="r">{r.fptsPerGame.toFixed(2)}</td>
+                <td className="text-[var(--ink-2)]">
                   {a.kind === "free_agent" ? "Free agent" : a.kind === "waivers" ? `Waivers until ${new Date(a.clearsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : a.teamName}
                 </td>
                 <td className="text-right">
                   {movesOpen && hasTeam && a.kind !== "rostered" && (
-                    <button onClick={() => { setTarget(r); setDone(null); setError(null); }} className="btn btn-primary btn-sm">
+                    <button onClick={() => { setTarget(r); setDone(null); setError(null); }} className="btn btn-sm">
                       {a.kind === "waivers" ? "Claim" : "Add"}
                     </button>
                   )}
@@ -136,7 +136,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
             );
           })}
         </tbody>
-      </table>
+      </table></div>
       {list.length === 0 && <p className="notice text-sm">{playing && Object.keys(playing).length === 0 ? "No NHL games that day. Pick another day." : "No players match these filters."}</p>}
       {list.length === 200 && <p className="text-xs text-[var(--ink-2)]">Showing the top 200. Search or filter to find others.</p>}
     </div>

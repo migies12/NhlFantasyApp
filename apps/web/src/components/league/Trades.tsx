@@ -39,9 +39,8 @@ export function WhoWins({ evaluation, left, right }: { evaluation: Evaluation; l
         <span><span className="score text-2xl">{a.toFixed(0)}</span> <span className="text-[var(--ink-2)]">{left === "You" ? "You get" : `${left} gets`}</span></span>
         <span className="text-right"><span className="text-[var(--ink-2)]">{right} gets</span> <span className="score text-2xl">{b.toFixed(0)}</span></span>
       </div>
-      <div className="mt-2 flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--glass)]" aria-hidden>
-        <span className="rounded-full bg-[var(--blue-fill)]" style={{ width: `${share}%` }} />
-        <span className="flex-1 rounded-full bg-[var(--ink-3)]" />
+      <div className="meter mt-2 !flex" aria-hidden>
+        <i style={{ width: `${share}%` }} />
       </div>
       <p className="mt-2 text-sm font-semibold">{verdict}</p>
       <p className="text-xs text-[var(--ink-2)]">Projected rest-of-season fantasy points: each player&rsquo;s points per game so far times their NHL team&rsquo;s games left. Season points so far: {evaluation.proposer.fpts.toFixed(0)} vs {evaluation.receiver.fpts.toFixed(0)}.</p>
@@ -56,7 +55,7 @@ function PlayerList({ players }: { players: (TradeValuePlayer & { nhlTeam?: stri
       {players.map((p) => (
         <li key={p.playerId} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 truncate">
-            <Link href={`/players/${p.playerId}`} className="font-semibold hover:underline">{p.name}</Link>{" "}
+            <Link href={`/players/${p.playerId}`} className="player-name-sm hover:underline">{p.name}</Link>{" "}
             <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}{p.nhlTeam ? `, ${p.nhlTeam}` : ""}</span>
           </span>
           <span className="num shrink-0 text-xs text-[var(--ink-2)]" title="Fantasy points per game, NHL games left">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
@@ -90,7 +89,7 @@ export function TradeCard({ trade, leagueId }: { trade: Trade; leagueId: string 
   return (
     <article className="panel space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-lg font-bold">
+        <h3 className="font-display text-[22px] font-extrabold">
           <Link href={`/leagues/${leagueId}/teams/${trade.proposer.id}`} className="hover:underline">{trade.proposer.name}</Link>
           <span className="mx-2 text-[var(--ink-3)]">⇄</span>
           <Link href={`/leagues/${leagueId}/teams/${trade.receiver.id}`} className="hover:underline">{trade.receiver.name}</Link>
@@ -144,7 +143,7 @@ function PickList({ title, players, picked, toggle, disabled }: { title: string;
       <ul className="max-h-80 space-y-1 overflow-y-auto pr-1 text-sm">
         {[...players].sort((a, b) => b.fptsPerGame - a.fptsPerGame).map((p) => (
           <li key={p.playerId}>
-            <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2 py-1.5 ${picked.has(p.playerId) ? "bg-[var(--blue-soft)]" : "hover:bg-[var(--boards)]"} ${disabled?.has(p.playerId) ? "opacity-40" : ""}`}>
+            <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-[6px] px-2 py-1.5 ${picked.has(p.playerId) ? "bg-[var(--blue-soft)]" : "hover:bg-[var(--boards)]"} ${disabled?.has(p.playerId) ? "opacity-40" : ""}`}>
               <span className="flex min-w-0 items-center gap-2">
                 <input type="checkbox" className="accent-[var(--blue-fill)]" checked={picked.has(p.playerId)} disabled={disabled?.has(p.playerId)} onChange={() => toggle(p.playerId)} />
                 <span className="truncate font-medium">{p.name}</span>

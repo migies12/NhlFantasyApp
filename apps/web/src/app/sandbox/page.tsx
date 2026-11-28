@@ -79,7 +79,7 @@ export default async function SandboxPage() {
                           <button className="btn shrink-0 !px-3 !py-1 text-xs">Act as</button>
                         </form>
                       )}
-                      {me && <span className="badge badge-action shrink-0">You</span>}
+                      {me && <span className="badge badge-ink shrink-0">You</span>}
                     </li>
                   );
                 })}

@@ -24,7 +24,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
         <h1 className="page-title">Waivers</h1>
         <p className="text-sm text-[var(--ink-2)]">
           Dropped players stay on waivers for {o.periodDays} day{o.periodDays === 1 ? "" : "s"}. When they clear, the team highest in the order gets them and moves to the back.{" "}
-          <Link href={`/leagues/${id}/players`} className="underline">Find players</Link>
+          <Link href={`/leagues/${id}/players`} className="link">Find players</Link>
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -47,11 +47,11 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
         <section className={cardCls}>
           <h2 className="section-title mb-2">My claims</h2>
           {o.claims.length === 0 ? <p className="text-sm text-[var(--ink-2)]">No claims yet.</p> : (
-            <table className="w-full text-sm">
+            <table className="stat-table">
               <tbody>
                 {o.claims.map((c) => (
-                  <tr key={c.id} className="border-t border-[var(--line)]">
-                    <td className="py-1.5">{c.name}{c.dropName ? <span className="text-[var(--ink-2)]"> (drop {c.dropName})</span> : null}</td>
+                  <tr key={c.id}>
+                    <td>{c.name}{c.dropName ? <span className="text-[var(--ink-2)]"> (drop {c.dropName})</span> : null}</td>
                     <td>{STATUS[c.status] ?? c.status}{c.note ? <span className="block text-xs text-[var(--ink-2)]">{c.note}</span> : null}</td>
                     <td className="text-[var(--ink-2)]">{when(c.createdAt)}</td>
                     <td className="text-right">{c.status === "pending" && <CancelClaimButton leagueId={id} claimId={c.id} />}</td>

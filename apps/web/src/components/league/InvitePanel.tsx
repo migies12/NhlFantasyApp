@@ -57,20 +57,20 @@ export function InvitePanel({ leagueId, origin, invites, full }: { leagueId: str
         </div>
       )}
       {invites.length > 0 && (
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--ink-3)]">
-            <tr><th className="py-1 font-normal">Made</th><th className="font-normal">Expires</th><th className="font-normal">Joined</th><th className="font-normal">Status</th><th /></tr>
+        <table className="stat-table">
+          <thead>
+            <tr><th>Made</th><th>Expires</th><th className="r">Joined</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {invites.map((i) => (
-              <tr key={i.id} className="border-t border-[var(--line)]">
-                <td className="py-1.5">{new Date(i.createdAt).toLocaleDateString()}</td>
+              <tr key={i.id}>
+                <td>{new Date(i.createdAt).toLocaleDateString()}</td>
                 <td>{i.expiresAt ? new Date(i.expiresAt).toLocaleDateString() : "Never"}</td>
-                <td className="num">{i.uses}{i.maxUses ? ` / ${i.maxUses}` : ""}</td>
+                <td className="r">{i.uses}{i.maxUses ? ` / ${i.maxUses}` : ""}</td>
                 <td>{STATUS[i.status] ?? i.status}</td>
                 <td className="text-right">
                   {i.status === "active" && (
-                    <button disabled={revoking} className="text-xs underline" onClick={() => startRevoke(async () => { await revokeInviteAction(leagueId, i.id); })}>
+                    <button disabled={revoking} className="btn btn-ghost btn-sm" onClick={() => startRevoke(async () => { await revokeInviteAction(leagueId, i.id); })}>
                       Turn off
                     </button>
                   )}

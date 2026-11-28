@@ -53,7 +53,7 @@ export function AuthForm({ mode, next }: { mode: "sign-in" | "sign-up"; next: st
       </button>
       <p className="text-center text-sm text-[var(--ink-2)]">
         {mode === "sign-in" ? "New here? " : "Already have an account? "}
-        <Link href={`/sign-in?mode=${other}&next=${encodeURIComponent(next)}`} className="underline">
+        <Link href={`/sign-in?mode=${other}&next=${encodeURIComponent(next)}`} className="link">
           {mode === "sign-in" ? "Create an account" : "Sign in"}
         </Link>
       </p>

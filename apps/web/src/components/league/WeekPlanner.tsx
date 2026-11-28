@@ -105,7 +105,7 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
                     </td>
                   );
                 })}
-                <td className="r font-display text-base font-bold">{p.slot === "IR" ? "–" : p.gamesLeft}</td>
+                <td className="r font-display text-base font-extrabold">{p.slot === "IR" ? "–" : p.gamesLeft}</td>
                 <td className="r">{p.fptsPerGame.toFixed(2)}</td>
               </tr>
             ))}
