@@ -1,5 +1,5 @@
 import { goalieSeasonTable, skaterSeasonTable } from "@nhl/db";
-import { championOf, getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites } from "@nhl/league";
+import { championOf, getLeagueView, getScoreboard, getStandings, goalieStatLine, isLeagueError, listInvites, positionLabel, withEligibility } from "@nhl/league";
 import { rankByFantasyPoints, SCORABLE_STATS, SCORING_SECTIONS } from "@nhl/stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +31,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   const invites = permissions.manageInvites ? await listInvites(db, id, user.id) : [];
   const rules = scoring?.rules ?? {};
   const top = rankByFantasyPoints(
-    (await skaterSeasonTable(db, league.season)).map((r) => ({ ...r, line: skaterLine(r) })),
+    (await withEligibility(db, await skaterSeasonTable(db, league.season))).map((r) => ({ ...r, line: skaterLine(r) })),
     rules,
   ).slice(0, 25);
   const topGoalies = rankByFantasyPoints(
@@ -172,7 +172,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
               <tr key={r.playerId} className="border-t border-[var(--grid)]">
                 <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
-                <td>{r.position}</td>
+                <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
                 <td className="num text-right">{r.gp}</td>
                 <td className="num text-right font-medium">{r.fantasyPoints.toFixed(1)}</td>

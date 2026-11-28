@@ -1,6 +1,7 @@
 export * from "./rules";
 export * from "./service";
 export * from "./draftService";
+export * from "./eligibilityService";
 export * from "./transactions";
 export * from "./profileService";
 export * from "./seasonService";

@@ -9,6 +9,7 @@ Read these before starting work:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, the data model and the rules that keep it scalable
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is built, what is missing and the order we plan to build it
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): running locally, data refresh, the live server and deploys
+- [docs/POLISH.md](docs/POLISH.md): running list of small bugs and UX polish, fixed in batches
 
 `AGENTS.md` points here so every coding agent reads the same rules.
 

@@ -2,6 +2,7 @@
  * Head-to-head scoring: daily team points (cached in team_day_points), weekly matchup totals,
  * and finalizing weeks once every game in them is in.
  */
+import { positionMap } from "./eligibilityService";
 import { fantasyTeams, games, leagueActivity, leagueMembers, leagues, leagueWeeks, matchups, playerGameOnIce, playerGameStats, teamDayPoints } from "@nhl/db";
 import { fantasyPoints, type ScoringRules } from "@nhl/stats";
 import { and, asc, between, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
@@ -29,7 +30,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Fantasy points for every rostered player of a team on one day, from that day's games. */
 async function computeTeamDay(db: AnyDb, settings: LeagueSettings, rules: ScoringRules, teamId: string, day: string, now: Date) {
-  const { rows } = await lineupFor(db, teamId, day, settings.roster, now);
+  const { rows } = await lineupFor(db, teamId, day, settings.roster, now, await positionMap(db));
   const ids = rows.map((r) => r.playerId);
   const stats = ids.length
     ? await db
@@ -257,14 +258,14 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
     if (!teamId) return null;
     const t = teams.get(teamId)!;
     const byDay = scored!.days.get(teamId) ?? new Map();
-    const { rows } = await lineupFor(db, teamId, d, settings.roster, now);
+    const { rows } = await lineupFor(db, teamId, d, settings.roster, now, await positionMap(db));
     const dayPts = byDay.get(d)?.breakdown ?? [];
     const weekPts = new Map<number, number>();
     for (const v of byDay.values()) for (const b of v.breakdown as DayBreakdown[]) if (isActiveSlot(b.slot)) weekPts.set(b.playerId, round2((weekPts.get(b.playerId) ?? 0) + b.points));
     // Games still to play this week from active slots (today's unstarted games onward).
     let gamesLeft = 0;
     for (let x = today < w.start ? w.start : today; x <= w.end; x = addDaysIso(x, 1)) {
-      const lu = await lineupFor(db, teamId, x, settings.roster, now);
+      const lu = await lineupFor(db, teamId, x, settings.roster, now, await positionMap(db));
       gamesLeft += lu.rows.filter((r) => isActiveSlot(r.slot) && r.game && !r.game.started).length;
     }
     const mgr = t.managerUserId ? managers.get(t.managerUserId) ?? null : null;

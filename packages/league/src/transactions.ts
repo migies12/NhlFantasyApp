@@ -5,7 +5,8 @@
  */
 import { fantasyTeams, leagueActivity, leagueMembers, leagues, playerWaivers, players, rosterEntries, teams as nhlTeams, waiverClaims } from "@nhl/db";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { asPosition, slotFor } from "./draft";
+import { slotFor } from "./draft";
+import { positionMap, withEligibility } from "./eligibilityService";
 import { rankedPlayerPool } from "./draftService";
 import { LeagueError } from "./errors";
 import { can, type LeagueRole } from "./permissions";
@@ -57,7 +58,7 @@ async function playerRow(db: Q, playerId: number) {
 const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;
 
 /** Checks the player fits on the team once `dropPlayerId` (if any) is gone. Returns null when OK, else a reason. */
-async function rosterProblem(db: Q, league: { id: string; settings: ReturnType<typeof readSettings> }, teamId: string, addPosition: string, dropPlayerId: number | null) {
+async function rosterProblem(db: Q, league: { id: string; settings: ReturnType<typeof readSettings> }, teamId: string, add: { id: number; position: string }, dropPlayerId: number | null, elig: Map<number, string>) {
   const rows = await db
     .select({ playerId: rosterEntries.playerId, position: players.position })
     .from(rosterEntries)
@@ -65,8 +66,8 @@ async function rosterProblem(db: Q, league: { id: string; settings: ReturnType<t
     .where(and(eq(rosterEntries.teamId, teamId), isNull(rosterEntries.releasedAt)))
     .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id));
   if (dropPlayerId !== null && !rows.some((r) => r.playerId === dropPlayerId)) return "The player to drop is no longer on the roster.";
-  const kept = rows.filter((r) => r.playerId !== dropPlayerId).map((r) => asPosition(r.position));
-  return slotFor(league.settings.roster, kept, asPosition(addPosition)) ? null : "No roster spot for this position. Choose a player to drop.";
+  const kept = rows.filter((r) => r.playerId !== dropPlayerId).map((r) => elig.get(r.playerId) ?? r.position);
+  return slotFor(league.settings.roster, kept, elig.get(add.id) ?? add.position) ? null : "No roster spot for this position. Choose a player to drop.";
 }
 
 /** Releases a player from a team and, if the league uses waivers, puts the player on them. */
@@ -96,12 +97,13 @@ export async function addFreeAgent(db: AnyDb, leagueId: string, userId: string, 
   await processWaivers(db, leagueId, now);
   const { team } = await myTeam(db, leagueId, userId);
   if (!team) throw new LeagueError("forbidden", "You don't manage a team in this league.");
+  const elig = await positionMap(db);
   await db.transaction(async (tx) => {
     const league = await lockActiveLeague(tx, leagueId);
     const p = await playerRow(tx, playerId);
     if (await activeEntry(tx, leagueId, playerId)) throw new LeagueError("invalid_input", `${fullName(p)} is already on a team.`);
     if (await openWaiver(tx, leagueId, playerId)) throw new LeagueError("invalid_input", `${fullName(p)} is on waivers. Put in a claim instead.`);
-    const problem = await rosterProblem(tx, league, team.id, p.position, dropPlayerId);
+    const problem = await rosterProblem(tx, league, team.id, p, dropPlayerId, elig);
     if (problem) throw new LeagueError("invalid_input", problem);
     if (dropPlayerId !== null) await release(tx, league, team.id, dropPlayerId, userId, now);
     await tx.insert(rosterEntries).values({ leagueId, teamId: team.id, playerId, acquiredVia: "free_agent", acquiredAt: now });
@@ -151,6 +153,7 @@ export async function processWaivers(db: AnyDb, leagueId: string, now = new Date
     .limit(1);
   if (!due) return 0;
 
+  const elig = await positionMap(db);
   return db.transaction(async (tx) => {
     const [l] = await tx.select().from(leagues).where(eq(leagues.id, leagueId)).for("update");
     if (!l) return 0;
@@ -175,7 +178,7 @@ export async function processWaivers(db: AnyDb, leagueId: string, now = new Date
           await tx.update(waiverClaims).set({ status: "lost", note: "Another team was ahead in the waiver order.", processedAt: now }).where(eq(waiverClaims.id, claim.id));
           continue;
         }
-        const problem = await rosterProblem(tx, league, claim.teamId, p.position, claim.dropPlayerId);
+        const problem = await rosterProblem(tx, league, claim.teamId, p, claim.dropPlayerId, elig);
         if (problem) {
           await tx.update(waiverClaims).set({ status: "failed", note: problem, processedAt: now }).where(eq(waiverClaims.id, claim.id));
           continue;
@@ -252,7 +255,8 @@ export async function waiverOverview(db: AnyDb, leagueId: string, userId: string
     .innerJoin(players, eq(players.id, playerWaivers.playerId))
     .leftJoin(nhlTeams, eq(nhlTeams.id, players.currentTeamId))
     .where(and(eq(playerWaivers.leagueId, leagueId), isNull(playerWaivers.processedAt)))
-    .orderBy(asc(playerWaivers.clearsAt));
+    .orderBy(asc(playerWaivers.clearsAt))
+    .then((r) => withEligibility(db, r));
   const dropName = sql<string | null>`(select first_name || ' ' || last_name from players d where d.id = ${waiverClaims.dropPlayerId})`;
   const claims = team
     ? await db

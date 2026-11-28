@@ -12,6 +12,7 @@
 import { seasonForDate } from "@nhl/api";
 import { accounts, fantasyTeams, games, leagues, leagueWeeks, lineupEntries, matchups, playerWaivers, rosterEntries, teams as nhlTeams, users } from "@nhl/db";
 import {
+  positionMap,
   acceptInvite, addDaysIso, addFreeAgent, autoSetWeek, buildScoringWeeks, createInvite, createLeague, dropPlayer, effectivePlayoffTeams,
   finalizeDueWeeks, lineupFor, nhlToday, optimizeDay, processWaivers, rankedPlayerPool, readSettings, revokeInvite, roundRobin,
   saveDraftSetup, shuffle, splitSeason, startDraft, submitClaim, sundayOf, updateLeagueSettings, updateProfile, updateTeamBranding,
@@ -202,9 +203,10 @@ async function fillLineups(db: AnyDb, leagueId: string, from: string, now: Date,
   const teams = await db.select().from(fantasyTeams).where(eq(fantasyTeams.leagueId, leagueId));
   const ppg = new Map((await rankedPlayerPool(db, leagueId, now)).map((p) => [p.playerId, p.fptsPerGame]));
   const today = nhlToday(now);
+  const elig = await positionMap(db);
   for (const team of teams) {
     for (let d = from; d < today; d = addDaysIso(d, 1)) {
-      const { roster, assignments, rows } = await lineupFor(db, team.id, d, slots, now);
+      const { roster, assignments, rows } = await lineupFor(db, team.id, d, slots, now, elig);
       if (roster.length === 0) continue;
       const plays = new Set(rows.filter((r) => r.game).map((r) => r.playerId));
       const next = optimizeDay(roster as LineupPlayer[], assignments, slots, plays, new Set(), (id) => ppg.get(id) ?? 0);

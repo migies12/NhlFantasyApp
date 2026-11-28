@@ -1,5 +1,6 @@
 "use client";
 import type { PlayerAvailability } from "@nhl/league";
+import { playsPosition, positionLabel } from "@nhl/league/rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -37,7 +38,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
     const needle = q.trim().toLowerCase();
     return rows
       .filter((r) => !playing || (r.team != null && playing[r.team] != null))
-      .filter((r) => pos === "All" || r.position === pos)
+      .filter((r) => pos === "All" || playsPosition(r.position, pos))
       .filter((r) => {
         const k = r.availability.kind;
         if (show === "Available") return k !== "rostered";
@@ -79,7 +80,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
         </select>
         <div className="tabs">
           {POSITIONS.map((p) => (
-            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p}</button>
+            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p === "L" ? "LW" : p === "R" ? "RW" : p}</button>
           ))}
         </div>
       </div>
@@ -87,13 +88,13 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
       {target && (
         <div className="notice" role="dialog" aria-label="Confirm move">
           <p className="mb-2 font-medium">
-            {target.availability.kind === "waivers" ? "Claim" : "Add"} {target.name} ({target.position})
+            {target.availability.kind === "waivers" ? "Claim" : "Add"} {target.name} ({positionLabel(target.position)})
           </p>
           <label className="block">
             Drop a player (needed if your roster has no spot for this position)
             <select value={drop} onChange={(e) => setDrop(e.target.value)} className={inputCls}>
               <option value="">Don&apos;t drop anyone</option>
-              {myRoster.map((p) => <option key={p.playerId} value={p.playerId}>{p.name} ({p.position}{p.slot ? `, ${p.slot}` : ""})</option>)}
+              {myRoster.map((p) => <option key={p.playerId} value={p.playerId}>{p.name} ({positionLabel(p.position)}{p.slot ? `, ${p.slot}` : ""})</option>)}
             </select>
           </label>
           <div className="mt-3 flex gap-2">
@@ -115,7 +116,7 @@ export function PlayersBrowser({ leagueId, rows, myRoster, movesOpen, hasTeam, p
               <tr key={r.playerId} className="border-t border-[var(--grid)]">
                 <td className="num py-1.5 text-[var(--text-secondary)]">{r.rank}</td>
                 <td><Link href={`/players/${r.playerId}`} className="hover:underline">{r.name}</Link></td>
-                <td>{r.position}</td>
+                <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
                 {playing && <td className="whitespace-nowrap">{r.team && playing[r.team] ? <GameCell g={playing[r.team]!} /> : "–"}</td>}
                 <td className="num text-right">{r.gp}</td>

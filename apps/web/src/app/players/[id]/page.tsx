@@ -1,4 +1,5 @@
 import { allPlayerUnits, eq, goalieOutlook, playerCareer, players, playerGameLog, playerShots, playerStrengthSplits, teams } from "@nhl/db";
+import { eligibilityOf, positionLabel } from "@nhl/league";
 import Link from "next/link";
 
 import { notFound } from "next/navigation";
@@ -39,6 +40,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
   if (!db) return <SetupNotice />;
 
   const [p] = await db.select().from(players).leftJoin(teams, eq(teams.id, players.currentTeamId)).where(eq(players.id, id));
+  const fantasyPos = p ? await eligibilityOf(db, id, p.players.position) : "";
   if (!p) notFound();
   const isGoalie = p.players.position === "G";
   const tab: Tab = TABS.some((t) => t.key === sp.tab && !(isGoalie && "skatersOnly" in t)) ? (sp.tab as Tab) : "overview";
@@ -147,6 +149,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-secondary)]">
               {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}
               <span>{POSITION_NAME[p.players.position] ?? p.players.position}</span>
+              {fantasyPos.includes("/") && <span className="badge badge-soft" title="Fantasy eligibility, from how he's been used this season and last (faceoffs taken per game)">Fantasy {positionLabel(fantasyPos)}</span>}
               {p.players.birthDate && <span>Born {p.players.birthDate}</span>}
               {p.teams && <DailyFaceoffLink teamName={p.teams.name} compact />}
             </p>

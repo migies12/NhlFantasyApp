@@ -1,15 +1,18 @@
 /** Pure daily-lineup rules: slot eligibility, carry-over, validation and Start Active Players. */
-import { asPosition, placePlayers, type NhlPosition } from "./draft";
+import { placePlayers } from "./draft";
+import { positionLabel, positionsOf } from "./positions";
 import { LeagueError } from "./errors";
 import type { RosterSlot, RosterSlots } from "./settings";
 
 export const ACTIVE_SLOTS: RosterSlot[] = ["C", "LW", "RW", "D", "UTIL", "G"];
 export const isActiveSlot = (s: RosterSlot) => ACTIVE_SLOTS.includes(s);
 
-/** Which slots a player of this NHL position may fill. */
-export function eligibleSlots(pos: NhlPosition): RosterSlot[] {
-  const own: Record<NhlPosition, RosterSlot> = { C: "C", L: "LW", R: "RW", D: "D", G: "G" };
-  return pos === "G" ? ["G", "BN", "IR"] : [own[pos], "UTIL", "BN", "IR"];
+/** Which slots a player may fill, from his position string ("C", "L/C"…): each position he qualifies at. */
+export function eligibleSlots(pos: string): RosterSlot[] {
+  const own = { C: "C", L: "LW", R: "RW", D: "D", G: "G" } as const;
+  const ps = positionsOf(pos);
+  if (ps.includes("G")) return ["G", "BN", "IR"];
+  return [...new Set(ps.map((p) => own[p] as RosterSlot)), "UTIL", "BN", "IR"];
 }
 
 export interface LineupPlayer {
@@ -34,14 +37,14 @@ export function resolveLineup(roster: LineupPlayer[], saved: Assignment[], slots
   for (const a of saved) {
     const p = roster.find((r) => r.playerId === a.playerId);
     if (!p || !onRoster.has(a.playerId) || kept.has(a.playerId)) continue;
-    if (free[a.slot] > 0 && eligibleSlots(asPosition(p.position)).includes(a.slot)) {
+    if (free[a.slot] > 0 && eligibleSlots(p.position).includes(a.slot)) {
       free[a.slot]--;
       out.push(a);
       kept.add(a.playerId);
     }
   }
   const rest = roster.filter((p) => !kept.has(p.playerId));
-  const { placed } = placePlayers({ ...free, IR: 0 }, rest.map((p) => asPosition(p.position)));
+  const { placed } = placePlayers({ ...free, IR: 0 }, rest.map((p) => p.position));
   rest.forEach((p, i) => {
     let slot = placed[i] ?? null;
     if (!slot && free.IR > 0) slot = "IR";
@@ -63,8 +66,8 @@ export function validateLineup(roster: LineupPlayer[], next: Assignment[], slots
     if (seen.has(a.playerId)) throw new LeagueError("invalid_input", "A player can only be in one slot.");
     seen.add(a.playerId);
     const p = roster.find((r) => r.playerId === a.playerId)!;
-    if (!(a.slot in slots) || !eligibleSlots(asPosition(p.position)).includes(a.slot)) {
-      throw new LeagueError("invalid_input", `A ${p.position} can't play ${a.slot}.`);
+    if (!(a.slot in slots) || !eligibleSlots(p.position).includes(a.slot)) {
+      throw new LeagueError("invalid_input", `A ${positionLabel(p.position)} can't play ${a.slot}.`);
     }
     used[a.slot] = (used[a.slot] ?? 0) + 1;
     if (used[a.slot]! > slots[a.slot]) throw new LeagueError("invalid_input", `Only ${slots[a.slot]} ${a.slot} spot${slots[a.slot] === 1 ? "" : "s"}.`);
@@ -95,7 +98,7 @@ export function startActive(
   value: (playerId: number) => number = () => 0,
 ): Assignment[] {
   const next = current.map((a) => ({ ...a }));
-  const pos = (id: number) => asPosition(roster.find((r) => r.playerId === id)?.position ?? "C");
+  const pos = (id: number) => roster.find((r) => r.playerId === id)?.position ?? "C";
   const count = (s: RosterSlot) => next.filter((a) => a.slot === s).length;
   const bench = next
     .filter((a) => a.slot === "BN" && playsToday.has(a.playerId) && !locked.has(a.playerId))
@@ -123,7 +126,7 @@ export function optimizeDay(
 ): Assignment[] {
   const free: Record<RosterSlot, number> = { ...slots };
   const out = new Map<number, RosterSlot>();
-  const pos = (id: number) => asPosition(roster.find((r) => r.playerId === id)?.position ?? "C");
+  const pos = (id: number) => roster.find((r) => r.playerId === id)?.position ?? "C";
   // Locked players and IR stay where they are.
   for (const a of current) {
     if (locked.has(a.playerId) || a.slot === "IR") {
@@ -133,13 +136,15 @@ export function optimizeDay(
   }
   const open = roster.map((r) => r.playerId).filter((id) => !out.has(id));
   const starters = open.filter((id) => playsToday.has(id)).sort((a, b) => value(b) - value(a));
-  for (const id of starters) {
-    const slot = eligibleSlots(pos(id)).filter(isActiveSlot).find((s) => free[s] > 0);
+  // Best first; a multi-position player may shift to his other position so a later starter still fits.
+  const { placed: startSlots } = placePlayers({ ...free, BN: 0, IR: 0 }, starters.map(pos));
+  starters.forEach((id, i) => {
+    const slot = startSlots[i];
     if (slot) {
       out.set(id, slot);
       free[slot]--;
     }
-  }
+  });
   // Idle players: first place them so everyone fits (own slot, UTIL, bench), then move as many as the
   // bench holds onto it. Benching first could leave a player with no spot while a slot he fits sits empty.
   const idle = open.filter((x) => !out.has(x));

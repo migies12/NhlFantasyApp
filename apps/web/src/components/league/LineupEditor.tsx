@@ -1,6 +1,6 @@
 "use client";
 import type { LineupView } from "@nhl/league";
-import { asPosition, eligibleSlots, type RosterSlot } from "@nhl/league/rules";
+import { eligibleSlots, positionLabel, type RosterSlot } from "@nhl/league/rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -25,6 +25,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [justMoved, setJustMoved] = useState<number[]>([]);
   const dirty = view.players.some((p) => slots[p.playerId] !== p.slot);
   const api = `/api/leagues/${leagueId}/teams/${view.team.id}/lineup`;
 
@@ -44,9 +45,13 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
     setMsg(null);
     const from = slots[p.playerId]!;
     const occupants = view.players.filter((q) => slots[q.playerId] === to && q.playerId !== p.playerId);
-    if (occupants.length < view.slots[to]) return setSlots({ ...slots, [p.playerId]: to });
-    const swap = occupants.find((q) => !q.locked && eligibleSlots(asPosition(q.position)).includes(from));
+    if (occupants.length < view.slots[to]) {
+      setJustMoved([p.playerId]);
+      return setSlots({ ...slots, [p.playerId]: to });
+    }
+    const swap = occupants.find((q) => !q.locked && eligibleSlots(q.position).includes(from));
     if (!swap) return setError(`No room in ${SLOT_LABEL[to]}: nobody there can move to ${SLOT_LABEL[from]}.`);
+    setJustMoved([p.playerId, swap.playerId]);
     setSlots({ ...slots, [p.playerId]: to, [swap.playerId]: from });
   };
 
@@ -115,7 +120,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
           </thead>
           <tbody>
             {rows.map(({ slot, p }, i) => (
-              <tr key={`${slot}-${i}`} className={slot === "BN" || slot === "IR" ? "opacity-80" : ""}>
+              <tr key={`${slot}-${i}-${p?.playerId ?? "open"}`} className={`${slot === "BN" || slot === "IR" ? "opacity-80" : ""} ${p && justMoved.includes(p.playerId) ? "flash" : ""}`}>
                 <td><span className="inline-block w-12 rounded-md bg-[var(--surface-2)] text-center font-display text-[13px] font-semibold leading-6">{SLOT_LABEL[slot]}</span></td>
                 {p ? (
                   <>
@@ -124,7 +129,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
                         <PlayerHeadshot src={p.headshotUrl} name={p.name} size={36} />
                         <span>
                           <span className="block font-semibold group-hover:underline">{p.name}</span>
-                          <span className="text-xs text-[var(--text-secondary)]">{p.position} · {p.nhlTeam ?? "–"}</span>
+                          <span className="text-xs text-[var(--text-secondary)]">{positionLabel(p.position)} · {p.nhlTeam ?? "–"}</span>
                         </span>
                       </Link>
                     </td>
@@ -144,7 +149,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId }: 
                           <span className="text-xs text-[var(--text-secondary)]">Locked</span>
                         ) : (
                           <select value={slots[p.playerId]} onChange={(e) => move(p, e.target.value as RosterSlot)} className="ctl" aria-label={`Move ${p.name}`}>
-                            {eligibleSlots(asPosition(p.position)).filter((s) => view.slots[s] > 0).map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
+                            {eligibleSlots(p.position).filter((s) => view.slots[s] > 0).map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
                           </select>
                         )}
                       </td>

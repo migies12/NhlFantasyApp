@@ -1,6 +1,6 @@
 "use client";
 import type { DraftState, PoolPlayer } from "@nhl/league";
-import { asPosition, PICK_CLOCKS, placePlayers, ROSTER_SLOTS, slotFor, type RosterSlot } from "@nhl/league/rules";
+import { PICK_CLOCKS, playsPosition, positionLabel, placePlayers, ROSTER_SLOTS, slotFor, type RosterSlot } from "@nhl/league/rules";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TeamLogo } from "../Avatar";
@@ -146,12 +146,12 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
   const onClockTeam = state.currentPick?.teamId ?? null;
   const canPick = state.draft?.status === "in_progress" && (state.isMyTurn || state.isCommissioner);
   const onClockPositions = useMemo(
-    () => state.picks.filter((p) => p.teamId === onClockTeam && p.playerPosition).map((p) => asPosition(p.playerPosition!)),
+    () => state.picks.filter((p) => p.teamId === onClockTeam && p.playerPosition).map((p) => p.playerPosition!),
     [state.picks, onClockTeam],
   );
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return (pool ?? []).filter((p) => (pos === "All" || p.position === pos) && (!needle || p.name.toLowerCase().includes(needle))).slice(0, 150);
+    return (pool ?? []).filter((p) => (pos === "All" || playsPosition(p.position, pos)) && (!needle || p.name.toLowerCase().includes(needle))).slice(0, 150);
   }, [pool, pos, q]);
 
   return (
@@ -161,7 +161,7 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} w-40`} />
         <div className="tabs">
           {POSITIONS.map((p) => (
-            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p}</button>
+            <button key={p} onClick={() => setPos(p)} aria-pressed={pos === p} className="tab">{p === "L" ? "LW" : p === "R" ? "RW" : p}</button>
           ))}
         </div>
       </div>
@@ -183,7 +183,7 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
                   <tr key={p.playerId} className="border-t border-[var(--grid)]">
                     <td className="num py-1.5 text-[var(--text-secondary)]">{p.rank}</td>
                     <td><Link href={`/players/${p.playerId}`} target="_blank" className="hover:underline">{p.name}</Link></td>
-                    <td>{p.position}</td>
+                    <td>{positionLabel(p.position)}</td>
                     <td>{p.team ?? "–"}</td>
                     <td className="num text-right">{p.gp}</td>
                     <td className="num text-right font-medium">{p.fpts.toFixed(1)}</td>
@@ -210,11 +210,11 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
 
 function MyRoster({ state }: { state: DraftState }) {
   const mine = state.picks.filter((p) => p.teamId === state.myTeamId && p.playerId);
-  const { placed } = placePlayers(state.league.roster, mine.map((p) => asPosition(p.playerPosition ?? "C")));
+  const { placed } = placePlayers(state.league.roster, mine.map((p) => p.playerPosition ?? "C"));
   const bySlot = new Map<RosterSlot, string[]>();
   mine.forEach((p, i) => {
     const s = placed[i];
-    if (s) bySlot.set(s, [...(bySlot.get(s) ?? []), `${p.playerName} (${p.playerPosition})`]);
+    if (s) bySlot.set(s, [...(bySlot.get(s) ?? []), `${p.playerName} (${positionLabel(p.playerPosition)})`]);
   });
   if (!state.myTeamId) return null;
   return (
@@ -264,7 +264,7 @@ function DraftBoard({ state }: { state: DraftState }) {
                         {p?.playerName ? (
                           <span title={p.auto ? "Autopick" : ""}>
                             <span className="block truncate">{p.playerName}</span>
-                            <span className="text-[var(--text-secondary)]">{p.playerPosition} · {p.playerTeam ?? "–"}{p.auto ? " · auto" : ""}</span>
+                            <span className="text-[var(--text-secondary)]">{positionLabel(p.playerPosition)} · {p.playerTeam ?? "–"}{p.auto ? " · auto" : ""}</span>
                           </span>
                         ) : (
                           <span className="text-[var(--text-secondary)]">{current ? "On the clock" : `#${p?.overall ?? ""}`}</span>

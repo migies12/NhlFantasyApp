@@ -1,8 +1,8 @@
 /** Pure draft rules: pick order, roster fit and autopick. No I/O, so the phone app can reuse them. */
 import { LeagueError } from "./errors";
+import { positionsOf, type NhlPosition } from "./positions";
 import type { RosterSlot, RosterSlots } from "./settings";
 
-export type NhlPosition = "C" | "L" | "R" | "D" | "G";
 export type DraftStatus = "scheduled" | "in_progress" | "paused" | "complete";
 
 /** Pick clock choices in seconds; null = no clock (slow draft, pick whenever). */
@@ -16,10 +16,6 @@ export const PICK_CLOCKS: { value: number | null; label: string }[] = [
 ];
 
 const PRIMARY_SLOT: Record<NhlPosition, RosterSlot> = { C: "C", L: "LW", R: "RW", D: "D", G: "G" };
-
-export function asPosition(p: string): NhlPosition {
-  return (["C", "L", "R", "D", "G"].includes(p) ? p : "C") as NhlPosition;
-}
 
 /** Spots filled by drafting: every slot except injured reserve. */
 export function draftableSpots(roster: RosterSlots): number {
@@ -44,26 +40,50 @@ export function snakeSlots(order: string[], rounds: number): PickSlot[] {
 }
 
 /**
- * Places players into roster slots: own position first, then UTIL (skaters), then bench.
- * Each NHL player has one position, so this greedy pass is optimal.
+ * Places players into roster slots: a position slot they qualify at first, then UTIL (skaters), then bench.
+ * Players can qualify at several positions ("L/C"), so position slots are filled with a maximum matching
+ * (earlier players keep a spot when a later one would only fit by bumping them).
+ * @param positions one position string per player, e.g. "C", "L/C"
  */
-export function placePlayers(roster: RosterSlots, positions: NhlPosition[]) {
+export function placePlayers(roster: RosterSlots, positions: string[]) {
   const free = { ...roster, IR: 0 };
-  const placed: (RosterSlot | null)[] = [];
-  for (const pos of positions) {
-    const primary = PRIMARY_SLOT[pos];
+  const placed: (RosterSlot | null)[] = positions.map(() => null);
+  const options = positions.map((p) => [...new Set(positionsOf(p).map((x) => PRIMARY_SLOT[x]))]);
+  // Position slots: augmenting-path matching over individual seats.
+  const seats: RosterSlot[] = [];
+  for (const s of ["C", "LW", "RW", "D", "G"] as RosterSlot[]) for (let i = 0; i < (free[s] ?? 0); i++) seats.push(s);
+  const holder: (number | null)[] = seats.map(() => null);
+  const tryPlace = (player: number, seen: Set<number>): boolean => {
+    for (let k = 0; k < seats.length; k++) {
+      if (seen.has(k) || !options[player]!.includes(seats[k]!)) continue;
+      seen.add(k);
+      if (holder[k] === null || tryPlace(holder[k]!, seen)) {
+        holder[k] = player;
+        return true;
+      }
+    }
+    return false;
+  };
+  positions.forEach((_, i) => tryPlace(i, new Set()));
+  holder.forEach((player, k) => {
+    if (player !== null) {
+      placed[player] = seats[k]!;
+      free[seats[k]!]--;
+    }
+  });
+  positions.forEach((p, i) => {
+    if (placed[i]) return;
     let slot: RosterSlot | null = null;
-    if (free[primary] > 0) slot = primary;
-    else if (pos !== "G" && free.UTIL > 0) slot = "UTIL";
+    if (!options[i]!.includes("G") && free.UTIL > 0) slot = "UTIL";
     else if (free.BN > 0) slot = "BN";
     if (slot) free[slot]--;
-    placed.push(slot);
-  }
+    placed[i] = slot;
+  });
   return { placed, free };
 }
 
 /** Where a new player would go on this roster, or null if there's no room. */
-export function slotFor(roster: RosterSlots, current: NhlPosition[], pos: NhlPosition): RosterSlot | null {
+export function slotFor(roster: RosterSlots, current: string[], pos: string): RosterSlot | null {
   const { placed } = placePlayers(roster, [...current, pos]);
   return placed[placed.length - 1] ?? null;
 }
@@ -72,10 +92,10 @@ export function slotFor(roster: RosterSlots, current: NhlPosition[], pos: NhlPos
  * Best available player for a team: the highest ranked one who fills a starting spot,
  * otherwise the highest ranked one who fits on the bench.
  */
-export function chooseAutopick<T extends { playerId: number; position: NhlPosition }>(
+export function chooseAutopick<T extends { playerId: number; position: string }>(
   rankedAvailable: T[],
   roster: RosterSlots,
-  current: NhlPosition[],
+  current: string[],
 ): T | null {
   let benchFallback: T | null = null;
   for (const p of rankedAvailable) {

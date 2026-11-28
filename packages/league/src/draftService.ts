@@ -8,9 +8,10 @@ import { goalieStatLine, skaterStatLine } from "./statLines";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
-  asPosition, chooseAutopick, draftableSpots, placePlayers, parseDraftOrder, parseDraftSetup, shuffle, slotFor, snakeSlots,
-  type DraftStatus, type NhlPosition,
+  chooseAutopick, draftableSpots, placePlayers, parseDraftOrder, parseDraftSetup, shuffle, slotFor, snakeSlots,
+  type DraftStatus,
 } from "./draft";
+import { positionMap, withEligibility } from "./eligibilityService";
 import { LeagueError } from "./errors";
 import { addDaysIso } from "./schedule";
 import { writeSchedule } from "./seasonService";
@@ -54,7 +55,8 @@ const deadlineFrom = (now: Date, seconds: number | null) => (seconds === null ? 
 export interface PoolPlayer {
   playerId: number;
   name: string;
-  position: NhlPosition;
+  /** fantasy eligibility, e.g. "C" or "L/C" */
+  position: string;
   team: string | null;
   gp: number;
   fpts: number;
@@ -81,8 +83,9 @@ export async function rankedPlayerPool(db: AnyDb, leagueId: string, now = new Da
     skaters = await skaterSeasonTable(db, season);
   }
   const goalies = await goalieSeasonTable(db, season);
+  const elig = await positionMap(db);
   const rows = [
-    ...skaters.map((r) => ({ playerId: r.playerId, name: r.name, position: asPosition(r.position), team: r.team ?? null, gp: r.gp, fpts: fantasyPoints(skaterStatLine(r), rules) })),
+    ...skaters.map((r) => ({ playerId: r.playerId, name: r.name, position: elig.get(r.playerId) ?? r.position, team: r.team ?? null, gp: r.gp, fpts: fantasyPoints(skaterStatLine(r), rules) })),
     ...goalies.map((r) => ({ playerId: r.playerId, name: r.name, position: "G" as const, team: r.team ?? null, gp: r.gp, fpts: fantasyPoints(goalieStatLine(r), rules) })),
   ]
     .sort((a, b) => b.fpts - a.fpts || b.gp - a.gp)
@@ -163,6 +166,8 @@ export async function getDraftState(db: AnyDb, leagueId: string, userId: string,
     .where(eq(draftPicks.draftId, draft.id))
     .orderBy(asc(draftPicks.overall));
 
+  const elig = await positionMap(db);
+  for (const p of picks) if (p.playerId !== null && elig.has(p.playerId)) p.playerPosition = elig.get(p.playerId)!;
   const current = picks.find((p) => p.playerId === null) ?? null;
   return {
     ...base,
@@ -206,14 +211,14 @@ export async function startDraft(db: AnyDb, leagueId: string, userId: string, no
   });
 }
 
-async function teamPositions(db: AnyDb | Tx, leagueId: string, teamId: string): Promise<NhlPosition[]> {
+async function teamPositions(db: AnyDb | Tx, leagueId: string, teamId: string, elig: Map<number, string>): Promise<string[]> {
   const rows = await db
-    .select({ position: players.position })
+    .select({ playerId: players.id, position: players.position })
     .from(rosterEntries)
     .innerJoin(players, eq(players.id, rosterEntries.playerId))
     .where(and(eq(rosterEntries.leagueId, leagueId), eq(rosterEntries.teamId, teamId), isNull(rosterEntries.releasedAt)))
     .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id));
-  return rows.map((r) => asPosition(r.position));
+  return rows.map((r) => elig.get(r.playerId) ?? r.position);
 }
 
 /** Records the pick for the current slot. Caller holds the draft row lock. */
@@ -224,6 +229,7 @@ async function applyPick(
   playerId: number,
   actor: { userId: string | null; auto: boolean },
   now: Date,
+  elig: Map<number, string>,
 ) {
   const [slot] = await tx
     .select()
@@ -242,8 +248,8 @@ async function applyPick(
   if (taken) throw new LeagueError("invalid_input", `${player.firstName} ${player.lastName} has already been drafted.`);
 
   const league = await leagueRow(tx, leagueId);
-  const current = await teamPositions(tx, leagueId, slot.teamId);
-  if (!slotFor(league.settings.roster, current, asPosition(player.position))) {
+  const current = await teamPositions(tx, leagueId, slot.teamId, elig);
+  if (!slotFor(league.settings.roster, current, elig.get(player.id) ?? player.position)) {
     throw new LeagueError("invalid_input", "That team has no roster spot left for this position.");
   }
 
@@ -289,6 +295,7 @@ async function applyPick(
 export async function makePick(db: AnyDb, leagueId: string, userId: string, playerId: number, now = new Date()) {
   const role = await memberRole(db, leagueId, userId);
   await processExpiredPicks(db, leagueId, now);
+  const elig = await positionMap(db);
   return db.transaction(async (tx) => {
     const [draft] = await tx.select().from(drafts).where(eq(drafts.leagueId, leagueId)).for("update");
     if (!draft || draft.status !== "in_progress") throw new LeagueError("invalid_input", draft?.status === "paused" ? "The draft is paused." : "The draft isn't running.");
@@ -301,7 +308,7 @@ export async function makePick(db: AnyDb, leagueId: string, userId: string, play
     if (!slot) throw new LeagueError("invalid_input", "The draft is over.");
     const [team] = await tx.select({ managerUserId: fantasyTeams.managerUserId }).from(fantasyTeams).where(eq(fantasyTeams.id, slot.teamId));
     if (team?.managerUserId !== userId && !can(role, "draft.manage")) throw new LeagueError("forbidden", "It isn't your turn.");
-    return applyPick(tx, draft, leagueId, playerId, { userId, auto: false }, now);
+    return applyPick(tx, draft, leagueId, playerId, { userId, auto: false }, now, elig);
   });
 }
 
@@ -311,6 +318,7 @@ export async function processExpiredPicks(db: AnyDb, leagueId: string, now = new
   if (!peek || peek.status !== "in_progress" || !peek.deadline || peek.deadline > now) return 0;
 
   const pool = await rankedPlayerPool(db, leagueId, now);
+  const elig = await positionMap(db);
   return db.transaction(async (tx) => {
     let made = 0;
     for (;;) {
@@ -329,9 +337,9 @@ export async function processExpiredPicks(db: AnyDb, leagueId: string, now = new
         (await tx.select({ id: rosterEntries.playerId }).from(rosterEntries).where(and(eq(rosterEntries.leagueId, leagueId), isNull(rosterEntries.releasedAt)))).map((r) => r.id),
       );
       const league = await leagueRow(tx, leagueId);
-      const choice = chooseAutopick(pool.filter((p) => !taken.has(p.playerId)), league.settings.roster, await teamPositions(tx, leagueId, slot.teamId));
+      const choice = chooseAutopick(pool.filter((p) => !taken.has(p.playerId)), league.settings.roster, await teamPositions(tx, leagueId, slot.teamId, elig));
       if (!choice) throw new LeagueError("invalid_input", "No eligible players left to autopick.");
-      await applyPick(tx, draft, leagueId, choice.playerId, { userId: null, auto: true }, pickTime);
+      await applyPick(tx, draft, leagueId, choice.playerId, { userId: null, auto: true }, pickTime, elig);
       made++;
     }
   });
@@ -414,8 +422,9 @@ export async function teamRoster(db: AnyDb, teamId: string, userId: string) {
     .innerJoin(players, eq(players.id, rosterEntries.playerId))
     .leftJoin(nhlTeams, eq(nhlTeams.id, players.currentTeamId))
     .where(and(eq(rosterEntries.teamId, teamId), isNull(rosterEntries.releasedAt)))
-    .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id));
-  const { placed } = placePlayers(league.settings.roster, rows.map((r) => asPosition(r.position)));
+    .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id))
+    .then((r) => withEligibility(db, r));
+  const { placed } = placePlayers(league.settings.roster, rows.map((r) => r.position));
   return {
     team: { id: team.id, name: team.name, leagueId: team.leagueId, managerUserId: team.managerUserId, abbrev: team.abbrev, motto: team.motto, logoUrl: imageUrl(team.logoImageId) },
     // Only a team's own manager may change it; nobody edits someone else's team.

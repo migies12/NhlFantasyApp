@@ -1,6 +1,7 @@
 /** Daily lineup use cases. Locks are checked here, on the server, for every save. */
 import { fantasyTeams, games, leagueMembers, leagues, leagueWeeks, lineupEntries, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
 import { rankedPlayerPool } from "./draftService";
+import { positionMap } from "./eligibilityService";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
 import { assertLocksKept, isActiveSlot, optimizeDay, resolveLineup, startActive, validateLineup, type Assignment, type LineupPlayer } from "./lineup";
@@ -77,8 +78,9 @@ async function teamContext(db: Q, teamId: string, userId: string) {
 }
 
 /** Everything the lineup page needs for one team and day. Shared with scoring (step 4). */
-export async function lineupFor(db: Q, teamId: string, day: string, slots: ReturnType<typeof readSettings>["roster"], now: Date) {
-  const roster = await rosterOn(db, teamId, day);
+/** @param elig fantasy eligibility from positionMap (read outside any transaction) */
+export async function lineupFor(db: Q, teamId: string, day: string, slots: ReturnType<typeof readSettings>["roster"], now: Date, elig: Map<number, string>) {
+  const roster = (await rosterOn(db, teamId, day)).map((p) => (elig.has(p.playerId) ? { ...p, position: elig.get(p.playerId)! } : p));
   const assignments = resolveLineup(roster as LineupPlayer[], await savedLineup(db, teamId, day), slots);
   const gameByTeam = await gamesOn(db, day, now);
   const today = nhlToday(now);
@@ -93,7 +95,7 @@ export async function lineupFor(db: Q, teamId: string, day: string, slots: Retur
 export async function getLineup(db: AnyDb, teamId: string, userId: string, day?: string, now = new Date()) {
   const { team, league, own } = await teamContext(db, teamId, userId);
   const d = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : nhlToday(now);
-  const { rows } = await lineupFor(db, teamId, d, league.settings.roster, now);
+  const { rows } = await lineupFor(db, teamId, d, league.settings.roster, now, await positionMap(db));
   const today = nhlToday(now);
   return {
     team: { id: team.id, name: team.name, leagueId: team.leagueId },
@@ -116,8 +118,9 @@ export async function saveLineup(db: AnyDb, teamId: string, userId: string, day:
   const { league, own } = await teamContext(db, teamId, userId);
   if (!own) throw new LeagueError("forbidden", "You can only set your own lineup.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
+  const elig = await positionMap(db);
   await db.transaction(async (tx) => {
-    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now);
+    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
     validateLineup(roster as LineupPlayer[], next, league.settings.roster);
     assertLocksKept(assignments, next, new Set(rows.filter((r) => r.locked).map((r) => r.playerId)));
     await writeDay(tx, league.id, teamId, day, next);
@@ -130,8 +133,9 @@ export async function startActivePlayers(db: AnyDb, teamId: string, userId: stri
   if (!own) throw new LeagueError("forbidden", "You can only set your own lineup.");
   if (day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
   const ppg = new Map((await rankedPlayerPool(db, league.id, now)).map((p) => [p.playerId, p.fptsPerGame]));
+  const elig = await positionMap(db);
   return db.transaction(async (tx) => {
-    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now);
+    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
     const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
     const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
     const next = startActive(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0);
@@ -159,9 +163,10 @@ export async function autoSetWeek(db: AnyDb, teamId: string, userId: string, day
   const pool = await rankedPlayerPool(db, league.id, now);
   const ppg = new Map(pool.map((p) => [p.playerId, p.fptsPerGame]));
   const days: string[] = [];
+  const elig = await positionMap(db);
   await db.transaction(async (tx) => {
     for (let d = from; d <= to; d = addDaysIso(d, 1)) {
-      const { roster, assignments, rows } = await lineupFor(tx, teamId, d, league.settings.roster, now);
+      const { roster, assignments, rows } = await lineupFor(tx, teamId, d, league.settings.roster, now, elig);
       const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
       const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
       const next = optimizeDay(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0);
