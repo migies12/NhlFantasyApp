@@ -52,7 +52,7 @@ const COLUMNS: Col[] = [
 const ctl = "ctl";
 
 /** skatersHref: base URL of the skater table; picking a skater position goes there with ?pos=. */
-export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, scoring }: {
+export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, scoring, include, status }: {
   rows: GoalieRow[];
   skatersHref?: string;
   filters?: React.ReactNode;
@@ -60,6 +60,10 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
   onlyIds?: number[];
   /** League scoring; defaults to the visitor's own rules. */
   scoring?: ScoringRules;
+  /** League view: only show these players (availability filter). */
+  include?: (playerId: number) => boolean;
+  /** League view: a trailing column (who has him, Add / Claim). */
+  status?: { header: string; cell: (r: { playerId: number; name: string; position: string }) => React.ReactNode };
 }) {
   const router = useRouter();
   const [myRules] = useScoringRules();
@@ -80,6 +84,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
     const only = onlyIds ? new Set(onlyIds) : null;
     return rows
       .filter((r) => !only || only.has(r.playerId))
+      .filter((r) => !include || include(r.playerId))
       .filter((r) => !playing || (r.team != null && playing[r.team] != null))
       .filter((r) => team === "all" || (r.team?.split(", ").includes(team) ?? false))
       .filter((r) => r.gp >= minGp)
@@ -88,7 +93,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
       .sort((a, b) => ((a.v ?? -Infinity) - (b.v ?? -Infinity)) * sort.dir)
       .map((x) => x.r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, team, minGp, sort, rules, playing, onlyIds]);
+  }, [rows, q, team, minGp, sort, rules, playing, onlyIds, include]);
 
   // Lower is better for these, so the first click sorts ascending.
   const ASC_FIRST = new Set(["gaa", "goalsAgainst", "losses", "otl"]);
@@ -128,6 +133,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}
+              {status && <th className="sticky-end">{status.header}</th>}
             </tr>
           </thead>
           <tbody>
@@ -152,6 +158,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
                   const v = c.value(r);
                   return <td key={c.key} className={`r ${sort.key === c.key ? "sorted" : ""}`}>{c.render ? c.render(v) : fmt(v, c.digits ?? 0)}</td>;
                 })}
+                {status && <td className="sticky-end whitespace-nowrap">{status.cell({ ...r, position: "G" })}</td>}
               </tr>
             ))}
           </tbody>

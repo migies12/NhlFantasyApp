@@ -13,7 +13,9 @@ The short version:
 
 - Fresh-ice white (dark: deep navy) and blue-line ink do almost everything. Colour is rare and means something.
 - Blue (`--blue`, `--blue-fill`) means "you can act": one solid blue button per view. Red means live or destructive.
-- Team colours (`teamColor()`) are thin stripes only: the jersey chip bar, the player card rules.
+- Team colours (`teamColor()`, `lib/jerseys.ts`) are thin stripes, the jersey art on the player card and the big
+  number on a player page. PP/PK unit tags keep blue/red.
+- Narrow page columns are centred in the frame (`mx-auto max-w-…`); text and tables inside stay left aligned.
 - Big Shoulders Display (800/900) for names, scores and numbers; Archivo for everything you read.
 - 6px buttons and controls, ink-underline tabs, flat tables with a 2px ink header rule, no pills, no shadows
   except on things that float, no cards inside cards.

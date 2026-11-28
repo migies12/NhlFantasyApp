@@ -21,7 +21,7 @@ export default async function LeagueSettingsPage({ params }: { params: Promise<{
     return <p className="text-sm">Only the commissioner can change league settings. <Link href={`/leagues/${id}`} className="link">Back to the league</Link></p>;
   }
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="page-title">League settings</h1>
       </div>

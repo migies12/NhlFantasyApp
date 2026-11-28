@@ -10,6 +10,7 @@ import { StarterBadge, TeamLogo, UNIT_HELP, UnitBadge } from "@/components/Badge
 import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
 import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
 import { PlayerCard } from "@/components/PlayerCard";
+import { jerseyAccent } from "@/lib/jerseys";
 import { fmtPct, pct, per60, toi } from "@/lib/format";
 import { StatLinesTable, type StatLineRow } from "@/components/PlayerTables";
 
@@ -143,9 +144,10 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
-      <div className="max-w-[220px] sm:max-w-[280px] lg:sticky lg:top-24 lg:max-w-none">
+      <div className="mx-auto w-full max-w-[220px] sm:max-w-[280px] lg:sticky lg:top-24 lg:max-w-none">
         <PlayerCard
           name={fullName}
+          surname={p.players.lastName}
           number={p.players.sweaterNumber}
           team={p.teams?.abbrev}
           flag={positionLabel(fantasyPos || p.players.position)}
@@ -154,13 +156,24 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
       </div>
       <div className="min-w-0 space-y-7">
       <div>
-        <h1 className="page-title flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span>{fullName}</span>
-          <span className="flex gap-1.5 text-base">
-            {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
-            {outlook && <StarterBadge status={outlook.me.status} />}
-          </span>
-        </h1>
+        <div className="flex items-center gap-4 sm:gap-5">
+          {p.players.headshotUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.players.headshotUrl} alt="" width={96} height={96} className="h-[72px] w-[72px] shrink-0 rounded-full bg-[var(--boards)] object-cover object-top sm:h-24 sm:w-24" />
+          )}
+          <h1 className="page-title mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <span>{fullName}</span>
+            <span className="flex gap-1.5 text-base">
+              {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
+              {outlook && <StarterBadge status={outlook.me.status} />}
+            </span>
+          </h1>
+          {p.players.sweaterNumber != null && (
+            <span aria-label={`Number ${p.players.sweaterNumber}`} className="big-number max-sm:hidden" style={{ "--num": jerseyAccent(p.teams?.abbrev) } as React.CSSProperties}>
+              {p.players.sweaterNumber}
+            </span>
+          )}
+        </div>
         <p className="mb-5 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-2)]">
           <span>{[posName, age != null ? String(age) : null].filter(Boolean).join(", ")}{p.players.sweaterNumber != null ? `, #${p.players.sweaterNumber}` : ""}</span>
           {p.teams ? <Link href={`/teams/${p.teams.abbrev}`} className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:underline"><TeamLogo src={p.teams.logoUrl} size={20} />{p.teams.name}</Link> : <span>No team</span>}

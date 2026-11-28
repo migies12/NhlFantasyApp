@@ -15,7 +15,7 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
     throw e;
   });
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
         <h1 className="page-title">Standings</h1>
       </div>

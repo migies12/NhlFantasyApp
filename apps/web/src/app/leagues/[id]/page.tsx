@@ -49,7 +49,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
   const ice = full ? iceFromMatchup(full, myTeamId, standings) : null;
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-8">
       {champion && (
         <Link href={`/leagues/${id}/playoffs`} className="notice flex items-center gap-3 !border-l-[var(--gold)]">
           <span className="text-2xl" aria-hidden>🏆</span>

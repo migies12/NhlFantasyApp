@@ -1,34 +1,76 @@
+import { jerseyFor, type JerseySpec } from "@/lib/jerseys";
 import { teamColor } from "@/lib/teamColors";
 
-/** Relative luminance of a #rrggbb colour (0 dark … 1 light), to keep the number readable on the jersey. */
-function luminance(hex: string) {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return 0;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+const BODY = "M70 8 Q100 20 130 8 L160 16 L198 58 L176 104 L156 92 L156 194 L44 194 L44 92 L24 104 L2 58 L40 16 Z";
+// Cuff lines (outer edge of each sleeve) and the unit vector pointing up the sleeve, used to lay stripes parallel to the cuff.
+const CUFFS = [
+  { a: [2, 58], b: [24, 104], n: [0.9, -0.43] },
+  { a: [198, 58], b: [176, 104], n: [-0.9, -0.43] },
+] as const;
+
+/** Stripe bands as [colour, offset from the edge, width], outer band first, with thin gaps of the body colour. */
+function bands(stripes: string[], start: number, wide: number, thin: number) {
+  const out: [string, number, number][] = [];
+  let o = start;
+  stripes.forEach((c, i) => {
+    const w = i === 0 ? wide : thin;
+    out.push([c, o, w]);
+    o += w + 3;
+  });
+  return out;
+}
+
+/** The back of a home jersey: club colours, sleeve and hem stripes, surname arched over the number. No logos. */
+export function JerseyBack({ spec, surname, number, id }: { spec: JerseySpec; surname: string; number?: number | null; id: string }) {
+  const name = surname.toUpperCase();
+  const nameSize = Math.min(19, 150 / Math.max(4, name.length * 0.62));
+  const sleeve = bands(spec.stripes, 9, 9, 5);
+  const hem = spec.hem === "block" ? [[spec.stripes[0]!, 150, 26] as [string, number, number]] : spec.hem === "bands" ? bands(spec.stripes, 152, 9, 5) : [];
+  return (
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <clipPath id={`${id}-clip`}><path d={BODY} /></clipPath>
+        <path id={`${id}-arc`} d="M54 62 Q100 44 146 62" />
+      </defs>
+      <g clipPath={`url(#${id}-clip)`}>
+        <path d={BODY} fill={spec.base} />
+        {spec.yoke && <path d="M0 0 H200 V40 L156 52 H44 L0 40 Z" fill={spec.yoke} />}
+        {CUFFS.map((c, i) =>
+          sleeve.map(([col, off, w]) => {
+            const d = off + w / 2;
+            const [ax, ay] = [c.a[0] + c.n[0] * d, c.a[1] + c.n[1] * d];
+            const [bx, by] = [c.b[0] + c.n[0] * d, c.b[1] + c.n[1] * d];
+            const dx = (bx - ax) * 0.6, dy = (by - ay) * 0.6;
+            return <line key={`${i}-${off}`} x1={ax - dx} y1={ay - dy} x2={bx + dx} y2={by + dy} stroke={col} strokeWidth={w} />;
+          }),
+        )}
+        {hem.map(([col, y, h]) => <rect key={y} x="0" y={y} width="200" height={h} fill={col} />)}
+      </g>
+      <path d={BODY} fill="none" className="jersey-edge" strokeWidth="1.5" />
+      <path d="M70 8 Q100 20 130 8" fill="none" stroke="#000" strokeOpacity="0.35" strokeWidth="3" />
+      <text fontFamily="var(--font-display-face), sans-serif" fontWeight="900" fontSize={nameSize} fill={spec.name} textAnchor="middle" letterSpacing="1">
+        <textPath href={`#${id}-arc`} startOffset="50%">{name}</textPath>
+      </text>
+      {number != null && (
+        <text x="100" y="134" textAnchor="middle" fontFamily="var(--font-display-face), sans-serif" fontWeight="900" fontSize="66" fill={spec.number}
+          stroke={spec.outline ?? "none"} strokeWidth={spec.outline ? 5 : 0} paintOrder="stroke" strokeLinejoin="round">
+          {number}
+        </text>
+      )}
+    </svg>
+  );
 }
 
 /**
- * The card front on a player page: a 2.5:3.5 card with jersey art in team colours and the number, an ink
- * position flag on the right edge, and a name band with a 4px team-colour rule. Team colour is identity here.
+ * The card front on a player page: a 2.5:3.5 card with the player's jersey (back view, in his club's colours),
+ * an ink position flag on the right edge, and a name band with a 4px team-colour rule.
  */
-export function PlayerCard({ name, number, team, flag, line }: { name: string; number?: number | null; team?: string | null; flag: string; line: string }) {
-  const c = teamColor(team);
-  const light = luminance(c) > 0.45;
-  // Jersey art keeps its own fixed colours (it is a picture of a jersey, not UI).
-  const numFill = light ? "#0e2148" : "#ffffff";
+export function PlayerCard({ name, surname, number, team, flag, line }: { name: string; surname: string; number?: number | null; team?: string | null; flag: string; line: string }) {
   return (
-    <div className="player-card" style={{ "--team": c } as React.CSSProperties}>
+    <div className="player-card" style={{ "--team": teamColor(team) } as React.CSSProperties}>
       <div className="in">
         <div className="art">
-          <svg viewBox="0 0 200 190" aria-hidden="true">
-            <path d="M60 10 L80 4 Q100 22 120 4 L140 10 L196 46 L178 92 L152 80 L152 186 L48 186 L48 80 L22 92 L4 46 Z" fill={c} />
-            <path d="M48 128 H152 V146 H48 Z" fill={light ? "#0e2148" : "#ffffff"} opacity={0.9} />
-            <path d="M22 92 L4 46 L14 40 L32 86 Z M178 92 L196 46 L186 40 L168 86 Z" fill={light ? "#0e2148" : "#ffffff"} opacity={0.85} />
-            {number != null && (
-              <text x="100" y="112" textAnchor="middle" fontFamily="var(--font-display-face), sans-serif" fontWeight="900" fontSize="64" fill={numFill}>{number}</text>
-            )}
-          </svg>
+          <JerseyBack spec={jerseyFor(team)} surname={surname} number={number} id="card-jersey" />
         </div>
         <span className="flag">{flag}</span>
         <div className="name-band">

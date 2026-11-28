@@ -246,6 +246,10 @@ textarea.ctl { padding: 8px 12px; }
 .stat-table td.sorted { font-weight: 700; }
 .stat-table .sticky-col { position: sticky; left: 0; z-index: 1; background: var(--ice); }
 .stat-table thead .sticky-col { z-index: 3; background: var(--ice); }
+/* A column pinned to the right edge (Status / Add on the league Players tab). */
+.stat-table .sticky-end { position: sticky; right: 0; z-index: 1; background: var(--ice); box-shadow: -1px 0 0 var(--line); }
+.stat-table thead .sticky-end { z-index: 3; }
+.stat-table tbody tr:hover td.sticky-end { background: var(--boards); }
 .stat-table thead th { position: sticky; top: 0; z-index: 2; }
 .stat-table tr.mine td, .stat-table tr.now td { background: var(--boards); }
 .stat-table tr.now td { font-weight: 700; }
@@ -350,12 +354,17 @@ tr.moving td { background: var(--boards); }
 .player-card { aspect-ratio: 2.5 / 3.5; border-radius: 14px; padding: 8px; background: var(--glass); position: relative; }
 .player-card .in { height: 100%; border-radius: 6px; background: var(--ice); overflow: hidden; position: relative; display: flex; flex-direction: column; }
 .player-card .art { flex: 1; background: linear-gradient(160deg, var(--boards), var(--glass)); display: grid; place-items: center; position: relative; overflow: hidden; }
-.player-card .art svg { width: 76%; height: auto; }
+.player-card .art svg { width: 82%; height: auto; }
+.player-card .jersey-edge { stroke: rgb(14 33 72 / 0.18); }
+@media (prefers-color-scheme: dark) { .player-card .jersey-edge { stroke: rgb(255 255 255 / 0.28); } }
 .player-card .art img.headshot { position: absolute; right: 6%; bottom: 0; width: 46%; height: auto; }
 .player-card .flag { position: absolute; right: -8px; bottom: 62px; background: var(--ink); color: var(--ice); font-family: var(--font-display); font-weight: 900; font-size: 22px; padding: 4px 16px 4px 14px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); }
 .player-card .name-band { background: var(--ice); color: var(--ink); padding: 10px 14px 12px; border-top: 4px solid var(--team, var(--ink-3)); }
 .player-card .name-band b { display: block; font-family: var(--font-display); font-weight: 900; font-size: 30px; line-height: 0.95; }
 .player-card .name-band span { font-size: 13px; color: var(--ink-2); }
+/* The big jersey number beside the name on a player page, in the club's main colour (lifted in dark mode). */
+.big-number { font-family: var(--font-display); font-weight: 900; font-size: clamp(72px, 8vw, 112px); line-height: 0.85; color: var(--num, var(--ink)); }
+@media (prefers-color-scheme: dark) { .big-number { color: color-mix(in srgb, var(--num, var(--ink)) 62%, #ffffff); } }
 /* The card back's row of four big stats. */
 .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
 .figs > div { padding: 12px 14px 14px 0; }

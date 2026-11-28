@@ -130,7 +130,7 @@ export function GameCell({ g }: { g: PlayingMap[string] }) {
   return (
     <span className="num">
       {g.home ? "vs" : "at"} {g.opponent}{" "}
-      {live ? <span className="font-semibold text-[var(--red)]">LIVE</span> : <span className="text-[var(--ink-2)]" suppressHydrationWarning>{done ? "Final" : time}</span>}
+      {live ? <span className="live-pill !text-[inherit]"><span className="live-dot" />Live</span> : <span className="text-[var(--ink-2)]" suppressHydrationWarning>{done ? "Final" : time}</span>}
     </span>
   );
 }
@@ -141,7 +141,7 @@ const ctl = "ctl";
  * playing: when set, only players whose team plays that day are listed, with the game shown.
  * onlyIds: limit the table to these players (a fantasy roster) and drop the team filter.
  */
-export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing, filters, onlyIds, compact = false, scoring }: {
+export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing, filters, onlyIds, compact = false, scoring, include, status }: {
   rows: SkaterRow[];
   goaliesHref?: string;
   initialPos?: string;
@@ -152,6 +152,10 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
   compact?: boolean;
   /** League scoring; defaults to the visitor's own rules from the Fantasy scoring page. */
   scoring?: ScoringRules;
+  /** League view: only show these players (availability filter). */
+  include?: (playerId: number) => boolean;
+  /** League view: a trailing column (who has him, Add / Claim). */
+  status?: { header: string; cell: (r: { playerId: number; name: string; position: string }) => React.ReactNode };
 }) {
   const router = useRouter();
   const [myRules] = useScoringRules();
@@ -195,6 +199,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
     const only = onlyIds ? new Set(onlyIds) : null;
     return rows
       .filter((r) => !only || only.has(r.playerId))
+      .filter((r) => !include || include(r.playerId))
       .filter((r) => !playing || (r.team != null && playing[r.team] != null))
       .filter((r) => (pos === "all" ? true : pos === "F" ? r.position !== "D" : r.position === pos))
       .filter((r) => team === "all" || (r.team?.split(", ").includes(team) ?? false))
@@ -205,7 +210,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
       .sort((a, b) => ((a.sortValue ?? -Infinity) - (b.sortValue ?? -Infinity)) * sort.dir)
       .map((x) => x.r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q, pos, team, unit, minGp, sort, mode, rules, playing, onlyIds]);
+  }, [rows, q, pos, team, unit, minGp, sort, mode, rules, playing, onlyIds, include]);
 
   const onSort = (key: string) => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : -1 }));
 
@@ -269,6 +274,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
                   {c.label}{sort.key === c.key ? (sort.dir === -1 ? " ↓" : " ↑") : ""}
                 </th>
               ))}
+              {status && <th className="sticky-end">{status.header}</th>}
             </tr>
           </thead>
           <tbody>
@@ -296,6 +302,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
                   const d = c.counting && mode !== "total" ? 2 : (c.digits ?? 0);
                   return <td key={c.key} className={`r ${sort.key === c.key ? "sorted" : ""}`}>{c.render ? c.render(v, r) : fmt(v, d)}</td>;
                 })}
+                {status && <td className="sticky-end whitespace-nowrap">{status.cell(r)}</td>}
               </tr>
             ))}
           </tbody>

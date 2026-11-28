@@ -1,11 +1,11 @@
 import type { GoalieOutlook, UnitLabel } from "@nhl/db";
 
-// Units stay in ink (colour is rare): power play in ink, penalty kill in secondary ink; unit 1 solid, unit 2 outlined.
+// Special-teams units keep their colour (DESIGN.md exception): power play in blue, penalty kill in red; unit 1 solid, unit 2 outlined.
 const UNIT_STYLE: Record<UnitLabel, string> = {
-  PP1: "bg-[var(--ink)] text-[var(--ice)]",
-  PP2: "text-[var(--ink)] ring-[1.5px] ring-inset ring-[var(--ink)]",
-  PK1: "bg-[var(--ink-2)] text-[var(--ice)]",
-  PK2: "text-[var(--ink-2)] ring-[1.5px] ring-inset ring-[var(--ink-2)]",
+  PP1: "bg-[var(--blue-fill)] text-white",
+  PP2: "text-[var(--blue)] ring-[1.5px] ring-inset ring-[var(--blue)]",
+  PK1: "bg-[var(--red)] text-white",
+  PK2: "text-[var(--red)] ring-[1.5px] ring-inset ring-[var(--red)]",
 };
 
 export const UNIT_HELP =

@@ -18,7 +18,7 @@ export default async function TradesPage({ params, searchParams }: { params: Pro
   const done = o.trades.filter((t) => !(t.status === "pending" || t.status === "review"));
   const canTrade = o.status === "active" && !!o.myTeamId;
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <header>
         <h1 className="page-title">Trades</h1>
         <p className="lede mt-2 text-sm">

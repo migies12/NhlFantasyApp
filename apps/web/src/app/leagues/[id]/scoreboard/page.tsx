@@ -28,7 +28,7 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
   }
   const w = sb.week;
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-5">
       {!w.final && <AutoRefresh seconds={60} />}
       <div>
         <h1 className="page-title">Scoreboard</h1>

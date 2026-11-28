@@ -19,7 +19,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
     throw e;
   });
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
         <h1 className="page-title">Waivers</h1>
         <p className="text-sm text-[var(--ink-2)]">

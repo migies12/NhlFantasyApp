@@ -12,7 +12,7 @@ export default async function LeaguesPage() {
   const user = await requireUser("/leagues");
   const leagues = await listLeaguesForUser(requireDb(), user.id);
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="mx-auto max-w-3xl space-y-8">
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3"><h1 className="page-title">Your leagues</h1><Link href="/profile" className="link text-sm font-semibold">Edit your profile</Link></div>
         {leagues.length === 0 ? (

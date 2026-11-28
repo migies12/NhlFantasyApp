@@ -20,7 +20,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   });
   const regularWeeks = s.weeks.filter((w) => w.kind === "regular").length;
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <div>
         <h1 className="page-title">Schedule</h1>
         <p className="lede mt-1 text-sm">

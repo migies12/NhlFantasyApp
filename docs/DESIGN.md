@@ -1,6 +1,7 @@
 # Rink Lab design style: "Card set"
 
-Mig approved this style on 2026-11-28. Every thread that builds or changes UI in `apps/web`
+Mig approved this style on 2026-11-28, with his follow-up changes the same day (real-looking jerseys,
+centred pages, coloured special-teams tags, the big number and headshot on player pages, one Players table). Every thread that builds or changes UI in `apps/web`
 follows it. The reference mock-up is `docs/design/card-set-preview.html` (open it in a browser).
 The source of truth for tokens and shared classes is `apps/web/src/app/globals.css`.
 
@@ -25,7 +26,7 @@ colours, so colour is now rare and always means something.
 | `--ink-2` | `#4b5d7a` | `#9db0c9` | Secondary text, position letters, trailing score |
 | `--ink-3` | `#7d8ca3` | `#6c809d` | Muted: zero values, "No game", hints |
 | `--blue` / `--blue-fill` | `#1747c4` | `#6e9cff` / `#3b6ff0` | The one action colour: primary button, links, meters, focus ring |
-| `--red` | `#d1202f` | `#ff5a66` | The logo dot and the live-game dot. Destructive actions. Nothing else. |
+| `--red` | `#d1202f` | `#ff5a66` | The logo dot and the live-game dot. Destructive actions. PK unit tags. Nothing else. |
 | `--win` | `#0b7a43` | `#3fd68a` | Positive deltas, wins |
 | `--gold` | `#9a6b00` | `#f2c14e` | League-best marks, first place, day-to-day tag. A medal: use rarely. |
 
@@ -34,9 +35,12 @@ Rules:
 - Ink on white does almost everything. If a screen looks colourful, something is wrong.
 - **Blue means "you can act".** One solid blue button per view (the primary action).
 - **Red means "live" or "destructive".** A 7px dot before a game in progress, never red text for whole rows or labels.
-- Team colours are identity, not UI. They appear only as thin stripes: the 3px bar under a
-  jersey chip, the 4px rule above a name band on a player card, the jersey art on the card front.
-  Never as text colour, button fill, row background or large block.
+- Team colours are identity, not UI. They appear only as thin stripes (the 3px bar under a
+  jersey chip, the 4px rule above a name band on a player card, the 4px rule under a team page header),
+  in the jersey art on the card front, and in the big jersey number on a player page.
+  Never as button fill, row background or large block.
+- Exception: special-teams unit tags keep their colour. PP1 is solid `--blue-fill`, PP2 is outlined `--blue`,
+  PK1 is solid `--red`, PK2 is outlined `--red` (`UnitBadge` in `components/Badges.tsx`).
 - Rink markings in the matchup header are faint: blue lines and the red centre line at
   about 22 to 30% strength.
 - Active tabs and nav are marked with an ink underline (2 to 3px), not colour.
@@ -75,7 +79,11 @@ Two families, loaded with `next/font/google` in `layout.tsx`:
 - No cards inside cards. Tables sit directly on the page, not in a boxed panel.
 - Rows that hold a player are 58px tall. Group rows (Forwards, Defence, Utility, Goalies,
   Bench) are small 13px `--ink-2` labels, not coloured bands.
-- Content is left aligned, max width 1240px, side padding max(3vw, 14px).
+- The page frame is centred in the browser: max width 1240px, side padding max(3vw, 14px).
+- Pages that use a narrower width (forms, standings, scoreboard, league home, settings…) centre that
+  column in the frame with `mx-auto` (for example `mx-auto max-w-4xl`). Never leave a narrow column
+  stuck to the left with empty space on the right.
+- Inside a section, text, tables and numbers stay left aligned (numeric columns right aligned).
 - Buttons and controls are at least 40px tall (44px inside popovers and on phones).
 
 ## Signature components
@@ -115,11 +123,19 @@ instead of a dropdown, the way ESPN does it. It opens a popup anchored under the
   trades with drops, IR).
 
 **Player card (player page hero).** Left: the card front, a 2.5:3.5 card with a `--glass`
-frame, jersey art in team colours with the number, an ink position flag on the right edge, and
-a white name band with a 4px team-colour rule above it. Right: the "card back": the name as the
-page title, a one-line description in `--ink-2`, a row of four big stats between a 2px ink rule
+frame and the back of the player's real home jersey (`<JerseyBack>` in `components/PlayerCard.tsx`): his
+club's body, yoke, sleeve and hem stripe colours from `lib/jerseys.ts` (one entry per club; colours and
+stripes only, never logos or crests), his surname arched across the shoulders and his number with its outline, an ink position flag on the right edge, and
+a white name band with a 4px team-colour rule above it. Right: the "card back": the NHL headshot (round, 96px, 72px on phones), the name as the
+page title, the big jersey number at the right end of that row (`.big-number`, Big Shoulders 900, in the
+club's colour from `jerseyAccent()`, lifted toward white in dark mode; hidden on phones), a one-line description in `--ink-2`, a row of four big stats between a 2px ink rule
 and a hairline, then tabs and the season-by-season table. The current season row is bold on
 `--boards`. League-best marks are `--gold`.
+
+**Players tables.** The main Players page and a league's Players tab are the same table
+(`SkaterExplorer` / `GoalieExplorer`): same header (season line, Skaters or Goalies title, tabs), filters,
+columns, headshots, team logos and unit tags. The league tab adds league scoring, an availability filter and a
+Status column pinned to the right edge with Add or Claim (`components/league/LeaguePlayers.tsx`).
 
 **Tags.** Small 12px 700 Archivo on a 18% wash of their colour: day to day uses `--gold`,
 injured/out uses `--red`, waivers uses `--ink-2` on `--boards`.
@@ -142,7 +158,7 @@ Everything turns off under `prefers-reduced-motion`.
 ## Don't
 
 - Don't add colour for decoration. No coloured section bands, gradients, glows or coloured text for emphasis.
-- Don't use red or blue for anything other than live/destructive and action.
+- Don't use red or blue for anything other than live/destructive, action and the special-teams unit tags.
 - Don't use pill buttons, rounded "SaaS cards" with shadows, or the old navy scoreboard blocks.
 - Don't use dropdown selects for lineup moves; use the Move popup.
 - Don't add new fonts, icon sets or UI libraries without asking Mig.

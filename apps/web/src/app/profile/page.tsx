@@ -10,7 +10,7 @@ export default async function ProfilePage() {
   const db = requireDb();
   const [profile, nhlTeams] = await Promise.all([getProfile(db, user.id), nhlTeamChoices(db)]);
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
         <h1 className="page-title">Your profile</h1>
         <p className="lede mt-1">Shown to everyone in your leagues.</p>
