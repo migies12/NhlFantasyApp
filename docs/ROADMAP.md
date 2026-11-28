@@ -69,7 +69,7 @@ Items keep their numbers so earlier references still work; done items are struck
     and Players pages, and on the matchup page, with light nights flagged. In hockey this drives most pickups.
 9. Trades: offers, accept and reject, commissioner veto and the "who wins" view are built. Still to do: counter-offers,
    a league vote, a review period and pick trades.
-25. **Projected and live matchup scores.** Projected points for the week on the matchup page, and a win chance that
+25. **Done: projected and live matchup scores.** Projected points for the week on the matchup page, and a win chance that
     updates as games are played (ESPN does this). Start simple: points per game times games left. Live updates
     during games need item 14; until then they update when data is refreshed.
 26. **Box scores in league points.** Each NHL game's box score with every player's fantasy points under the league's
