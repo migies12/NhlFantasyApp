@@ -1,5 +1,6 @@
-import { getLeagueView, getLineup, isLeagueError, profilesFor, teamRoster, teamSeasonLog } from "@nhl/league";
+import { getLeagueView, getLineup, isLeagueError, weekPlanner, profilesFor, teamRoster, teamSeasonLog } from "@nhl/league";
 import { LineupEditor } from "@/components/league/LineupEditor";
+import { WeekPlanner } from "@/components/league/WeekPlanner";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { TeamBrandingEditor } from "@/components/league/TeamBrandingEditor";
 import Link from "next/link";
@@ -32,10 +33,12 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const db = requireDb();
   const ids = r.players.map((p) => p.playerId);
   const showStats = sp.view === "stats" && ids.length > 0;
+  const showWeek = sp.view === "week" && ids.length > 0;
   const base = `/leagues/${id}/teams/${teamId}`;
-  const viewHref = (v: "lineup" | "stats") => {
+  const viewHref = (v: "lineup" | "week" | "stats") => {
     const q = new URLSearchParams();
     if (day) q.set("day", day);
+    if (v === "week") q.set("view", "week");
     if (v === "stats") {
       q.set("view", "stats");
       if (typeof sp.stats === "string") q.set("stats", sp.stats);
@@ -45,10 +48,11 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   };
   const hasGoalies = r.players.some((p) => p.position === "G");
   const stats = showStats ? await readStatWindow(db, sp) : null;
+  const planner = showWeek ? await weekPlanner(db, teamId, user.id) : null;
   const leagueRules = stats ? ((await getLeagueView(db, id, user.id)).scoring?.rules ?? {}) : {};
   const [skaters, goalies] = stats ? await Promise.all([windowSkaters(db, stats.window), hasGoalies ? windowGoalies(db, stats.window) : []]) : [[], []];
   return (
-    <div className={`${showStats ? "" : "max-w-4xl"} space-y-4`}>
+    <div className={`${showStats || showWeek ? "" : "max-w-4xl"} space-y-4`}>
       <div>
         <div className="mt-1 flex flex-wrap items-center gap-4">
           <TeamLogo name={r.team.name} abbrev={r.team.abbrev} src={r.team.logoUrl} accent={manager?.accentColor} size={64} />
@@ -65,6 +69,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
             )}
           </div>
           {r.canEdit && <TeamBrandingEditor leagueId={id} team={r.team} accent={manager?.accentColor} />}
+          {!r.canEdit && r.league.status === "active" && <Link href={`/leagues/${id}/trades?with=${teamId}`} className="btn btn-primary">Propose a trade</Link>}
         </div>
       </div>
       {log.length > 0 && (
@@ -87,15 +92,17 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       )}
       {r.players.length > 0 && (
         <nav className="tabs" aria-label="Roster view">
-          <Link href={viewHref("lineup")} className="tab" aria-current={!showStats ? "page" : undefined} scroll={false}>Lineup</Link>
+          <Link href={viewHref("lineup")} className="tab" aria-current={!showStats && !showWeek ? "page" : undefined} scroll={false}>Lineup</Link>
+          <Link href={viewHref("week")} className="tab" aria-current={showWeek ? "page" : undefined} scroll={false}>Games this week</Link>
           <Link href={viewHref("stats")} className="tab" aria-current={showStats ? "page" : undefined} scroll={false}>Player stats</Link>
         </nav>
       )}
       {r.players.length === 0 ? (
         <section className={cardCls}><p className="text-sm text-[var(--text-secondary)]">No players yet. Rosters fill during the draft.</p></section>
       ) : (
-        !showStats && <LineupEditor view={lineup} basePath={`/leagues/${id}/teams/${teamId}`} canDrop={canDrop} waiverDays={r.league.waiverDays} leagueId={id} />
+        !showStats && !showWeek && <LineupEditor view={lineup} basePath={`/leagues/${id}/teams/${teamId}`} canDrop={canDrop} waiverDays={r.league.waiverDays} leagueId={id} />
       )}
+      {planner && <WeekPlanner view={planner} leagueId={id} />}
       {stats && (
         <section id="stats" className="space-y-3">
           <div>

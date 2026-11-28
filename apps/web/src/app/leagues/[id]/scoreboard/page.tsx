@@ -58,7 +58,13 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
               {side(m.away, m.awayPoints, ap >= hp, m.final && !!m.away && m.winnerTeamId === m.away.id)}
               <div className="flex items-center justify-between border-t border-[var(--grid)] pt-2 text-xs text-[var(--text-secondary)]">
                 {m.final ? <span>{m.isTie ? "Final, tie" : "Final"}</span> : live ? <span className="live-pill"><span className="live-dot" />Live</span> : <span>Starts {fmt(w.start)}</span>}
-                <span>Matchup details →</span>
+                {m.projection ? (
+                  <span className="num" title="Projected final score and each team's chance to win (top team first)">
+                    Proj {m.projection.projected[0].toFixed(0)}–{m.projection.projected[1].toFixed(0)} · win {Math.round(100 * m.projection.winChance)}–{100 - Math.round(100 * m.projection.winChance)}%
+                  </span>
+                ) : (
+                  <span>Matchup details →</span>
+                )}
               </div>
             </Link>
           );

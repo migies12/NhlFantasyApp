@@ -71,7 +71,7 @@ async function rosterProblem(db: Q, league: { id: string; settings: ReturnType<t
 }
 
 /** Releases a player from a team and, if the league uses waivers, puts the player on them. */
-async function release(tx: Tx, league: { id: string; settings: ReturnType<typeof readSettings> }, teamId: string, playerId: number, actorUserId: string | null, now: Date) {
+export async function release(tx: Tx, league: { id: string; settings: ReturnType<typeof readSettings> }, teamId: string, playerId: number, actorUserId: string | null, now: Date) {
   const entry = await activeEntry(tx, league.id, playerId);
   if (!entry || entry.teamId !== teamId) throw new LeagueError("invalid_input", "That player isn't on your roster.");
   await tx.update(rosterEntries).set({ releasedAt: now }).where(eq(rosterEntries.id, entry.id));

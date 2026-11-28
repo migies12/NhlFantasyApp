@@ -4,7 +4,7 @@
  * (which is off unless `sandboxEnabled()`) call these.
  */
 import { draftPicks, drafts, fantasyTeams, leagueMembers, leagues, players, rosterEntries, users } from "@nhl/db";
-import { asPosition, makePick, rankedPlayerPool, readSettings, slotFor, type AnyDb, type PoolPlayer, type RosterSlots } from "@nhl/league";
+import { makePick, positionMap, rankedPlayerPool, readSettings, slotFor, type AnyDb, type PoolPlayer, type RosterSlots } from "@nhl/league";
 import { and, asc, eq, isNull, like } from "drizzle-orm";
 import { SANDBOX_EMAIL_DOMAIN, SANDBOX_HOME_EMAIL } from "./config";
 
@@ -32,20 +32,21 @@ export async function commissionerOf(db: AnyDb, leagueId: string): Promise<strin
 }
 
 async function teamPositions(db: AnyDb, leagueId: string, teamId: string) {
+  const elig = await positionMap(db);
   const rows = await db
-    .select({ position: players.position })
+    .select({ playerId: players.id, position: players.position })
     .from(rosterEntries)
     .innerJoin(players, eq(players.id, rosterEntries.playerId))
     .where(and(eq(rosterEntries.leagueId, leagueId), eq(rosterEntries.teamId, teamId), isNull(rosterEntries.releasedAt)))
     .orderBy(asc(rosterEntries.acquiredAt), asc(rosterEntries.id));
-  return rows.map((r) => asPosition(r.position));
+  return rows.map((r) => elig.get(r.playerId) ?? r.position);
 }
 
 /**
  * A human-ish pick: usually the best player who fills a starting spot, sometimes the second or third best,
  * and a bench player only when no starting spot is left.
  */
-export function humanPick(available: PoolPlayer[], roster: RosterSlots, current: ReturnType<typeof asPosition>[], random: Random): PoolPlayer | null {
+export function humanPick(available: PoolPlayer[], roster: RosterSlots, current: string[], random: Random): PoolPlayer | null {
   const starters: PoolPlayer[] = [];
   let bench: PoolPlayer | null = null;
   for (const p of available) {

@@ -20,12 +20,21 @@ export function SettingsForm({ leagueId, name, settings, teamCount }: { leagueId
           </select>
         </label>
       </div>
-      <label className="block text-sm sm:w-1/2">
-        Waiver period after a drop
-        <select name="waiverDays" defaultValue={settings.waivers.periodDays} className={inputCls}>
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d === 0 ? "None (straight to free agency)" : `${d} day${d === 1 ? "" : "s"}`}</option>)}
-        </select>
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          Waiver period after a drop
+          <select name="waiverDays" defaultValue={settings.waivers.periodDays} className={inputCls}>
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d === 0 ? "None (straight to free agency)" : `${d} day${d === 1 ? "" : "s"}`}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">
+          Trades
+          <select name="tradeReview" defaultValue={settings.trades.review} className={inputCls}>
+            <option value="none">Go through when the other manager accepts</option>
+            <option value="commissioner">The commissioner approves or vetoes each one</option>
+          </select>
+        </label>
+      </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Head-to-head season</legend>
         <div className="grid gap-3 sm:grid-cols-2">

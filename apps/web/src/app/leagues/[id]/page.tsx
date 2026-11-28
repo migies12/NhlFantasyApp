@@ -76,6 +76,12 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
                 <span className="truncate font-display text-xl font-bold">{myMatchup.away?.name ?? "Bye"}</span>
               </span>
             </div>
+            {myMatchup.projection && (
+              <p className="mt-2 text-center text-sm text-[var(--text-secondary)]">
+                Projected <span className="num font-semibold text-[var(--text-primary)]">{myMatchup.projection.projected[0].toFixed(1)} – {myMatchup.projection.projected[1].toFixed(1)}</span>
+                {" · "}win chance <span className="num font-semibold text-[var(--text-primary)]">{Math.round(100 * (myMatchup.home?.mine ? myMatchup.projection.winChance : 1 - myMatchup.projection.winChance))}%</span> for you
+              </p>
+            )}
           </Link>
         );
       })()}

@@ -19,7 +19,7 @@ function Lineup({ side }: { side: Side }) {
   return (
     <div className="table-wrap">
       <table className="stat-table">
-        <thead><tr><th>Slot</th><th>Player</th><th>Game</th><th className="r">Day</th><th className="r">Week</th></tr></thead>
+        <thead><tr><th>Slot</th><th>Player</th><th>Game</th><th className="r">Day</th><th className="r">Week</th><th className="r" title="Points expected from games left this week in an active slot (points per game × games left)">Proj</th></tr></thead>
         <tbody>
           {players.map((p) => (
             <tr key={p.playerId} className={p.active ? "" : "opacity-60"}>
@@ -35,6 +35,9 @@ function Lineup({ side }: { side: Side }) {
               </td>
               <td className={`r font-display text-base font-bold ${(p.dayPoints ?? 0) > 0 ? "text-win" : ""}`}>{p.dayPoints == null ? "–" : p.dayPoints.toFixed(1)}</td>
               <td className="r">{p.weekPoints.toFixed(1)}</td>
+              <td className="r text-[var(--text-secondary)]" title={p.gamesLeft ? `${p.gamesLeft} game${p.gamesLeft === 1 ? "" : "s"} left × ${p.fptsPerGame.toFixed(2)} per game` : undefined}>
+                {p.gamesLeft ? `+${p.projectedLeft.toFixed(1)}` : "–"}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -97,6 +100,16 @@ export default async function MatchupPage({ params, searchParams }: { params: Pr
           {m.away ? <Header side={m.away} winner={m.final && m.winnerTeamId === m.away.id} right /> : <div className="text-center font-display text-xl font-bold text-[var(--text-secondary)] md:text-right">{m.vsMedian ? "League median" : "Bye week"}</div>}
         </div>
         {m.final && m.isTie && <p className="mt-2 text-center text-sm font-semibold text-[var(--text-secondary)]">Tie</p>}
+        {m.projection && (m.away || m.vsMedian) && (
+          <div className="mt-3 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 text-sm text-[var(--text-secondary)]">
+            <span title="Points so far plus each player's points per game for every game left in an active slot">
+              Projected <span className="num font-semibold text-[var(--text-primary)]">{m.projection.projected[0].toFixed(1)} – {m.projection.projected[1].toFixed(1)}</span>
+            </span>
+            <span title="Rough chance from the projection and how much single games vary">
+              Win chance <span className="num font-semibold text-[var(--text-primary)]">{Math.round(100 * m.projection.winChance)}% – {100 - Math.round(100 * m.projection.winChance)}%</span>
+            </span>
+          </div>
+        )}
         {share != null && (
           <div className="mt-4">
             <div className="flex h-2 gap-[3px] overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden>

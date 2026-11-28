@@ -41,7 +41,7 @@ export function StarterBadge({ status }: { status: GoalieOutlook["status"] }) {
 }
 
 export function PositionBadge({ pos }: { pos: string }) {
-  return <span className="inline-block w-8 rounded-md bg-[var(--surface-3)] text-center font-display text-[13px] font-semibold leading-6 text-[var(--text-secondary)]">{pos}</span>;
+  return <span className="inline-block min-w-8 rounded-md bg-[var(--surface-3)] px-1 text-center font-display text-[13px] font-semibold leading-6 text-[var(--text-secondary)]">{pos}</span>;
 }
 
 /** NHL logos come in _light and _dark variants; show the dark one in dark mode. */
