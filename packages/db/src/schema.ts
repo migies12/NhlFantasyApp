@@ -552,6 +552,43 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
  * Kept in Postgres so local and hosted setups need no extra service; can move to blob storage later
  * by changing only how /api/images/:id serves them.
  */
+/**
+ * Trades between two fantasy teams. Status: pending → accepted (then completed, or awaiting review when the
+ * commissioner approves trades) | rejected | cancelled | vetoed | failed (a player moved or a roster no longer fits).
+ */
+export const trades = pgTable(
+  "trades",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").notNull().references(() => leagues.id, { onDelete: "cascade" }),
+    proposerTeamId: text("proposer_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    receiverTeamId: text("receiver_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    /** "pending" | "review" | "completed" | "rejected" | "cancelled" | "vetoed" | "failed" */
+    status: text("status").notNull().default("pending"),
+    message: text("message"),
+    /** Why it was vetoed or failed. */
+    note: text("note"),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [index("trades_league_idx").on(t.leagueId, t.status)],
+);
+
+/** Players in a trade. kind "move": goes from fromTeamId to the other team. kind "drop": released by fromTeamId to make room. */
+export const tradeItems = pgTable(
+  "trade_items",
+  {
+    id: serial("id").primaryKey(),
+    tradeId: text("trade_id").notNull().references(() => trades.id, { onDelete: "cascade" }),
+    fromTeamId: text("from_team_id").notNull().references(() => fantasyTeams.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    kind: text("kind").notNull().default("move"),
+  },
+  (t) => [index("trade_items_trade_idx").on(t.tradeId)],
+);
+
 export const images = pgTable(
   "images",
   {

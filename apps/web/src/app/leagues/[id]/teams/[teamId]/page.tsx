@@ -69,6 +69,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
             )}
           </div>
           {r.canEdit && <TeamBrandingEditor leagueId={id} team={r.team} accent={manager?.accentColor} />}
+          {!r.canEdit && r.league.status === "active" && <Link href={`/leagues/${id}/trades?with=${teamId}`} className="btn btn-primary">Propose a trade</Link>}
         </div>
       </div>
       {log.length > 0 && (

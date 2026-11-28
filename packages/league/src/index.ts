@@ -7,3 +7,4 @@ export * from "./seasonService";
 export * from "./lineupService";
 export * from "./scoringService";
 export * from "./playoffService";
+export * from "./tradeService";

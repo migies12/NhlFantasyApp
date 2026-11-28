@@ -24,6 +24,12 @@ export interface LeagueSettings {
   roster: RosterSlots;
   waivers: WaiverSettings;
   h2h: H2HSettings;
+  trades: TradeSettings;
+}
+
+export interface TradeSettings {
+  /** "none": a trade goes through as soon as the other manager accepts. "commissioner": the commissioner approves or vetoes it first. */
+  review: "none" | "commissioner";
 }
 
 /** Head-to-head season rules. Locked once the first scoring week starts. */
@@ -54,6 +60,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   roster: { C: 2, LW: 2, RW: 2, D: 4, UTIL: 1, G: 2, BN: 4, IR: 1 },
   waivers: { type: "rolling", periodDays: 2 },
   h2h: { playoffTeams: 4, weeksPerRound: 1, allowTies: true, oddTeams: "bye" },
+  trades: { review: "none" },
 };
 
 export const PLAYOFF_TEAM_CHOICES = [0, 2, 4, 6, 8] as const;
@@ -68,7 +75,9 @@ const int = (v: unknown, min: number, max: number, field: string): number => {
 
 /** Validates and normalizes untrusted input (a form, an API body) into full settings. */
 export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SETTINGS): LeagueSettings {
-  const raw = (input ?? {}) as Omit<Partial<LeagueSettings>, "waivers" | "h2h"> & { waivers?: Partial<WaiverSettings>; h2h?: Partial<H2HSettings> };
+  const raw = (input ?? {}) as Omit<Partial<LeagueSettings>, "waivers" | "h2h" | "trades"> & { waivers?: Partial<WaiverSettings>; h2h?: Partial<H2HSettings>; trades?: Partial<TradeSettings> };
+  const review = raw.trades?.review ?? base.trades?.review ?? DEFAULT_SETTINGS.trades.review;
+  if (review !== "none" && review !== "commissioner") throw new LeagueError("invalid_input", "Trades are reviewed by nobody or by the commissioner.");
   const b = { ...DEFAULT_SETTINGS.h2h, ...base.h2h };
   const h = raw.h2h ?? {};
   const playoffTeams = h.playoffTeams === undefined ? b.playoffTeams : Number(h.playoffTeams);
@@ -99,6 +108,7 @@ export function parseSettings(input: unknown, base: LeagueSettings = DEFAULT_SET
       allowTies: bool(h.allowTies, b.allowTies),
       oddTeams,
     },
+    trades: { review },
   };
 }
 

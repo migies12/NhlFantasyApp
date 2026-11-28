@@ -78,6 +78,13 @@
       "when": 1795745744330,
       "tag": "0010_soft_firedrake",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795829344029,
+      "tag": "0011_bright_radioactive_man",
+      "breakpoints": true
     }
   ]
 }

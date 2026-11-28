@@ -31,6 +31,7 @@ Last updated: 2026-11-26 (Built and Known gaps refreshed).
 - Team points per day from active slots only, using that day's scoring version; live matchup page and weekly scoreboard
 - Standings with tiebreakers and team season logs
 - Playoffs: seeding from standings, 2 to 8 team brackets, 1 or 2 weeks per round, third-place game, champion
+- Trades: offers with drops, accept or reject, cancel, optional commissioner approval or veto, and a "who wins" comparison of projected rest-of-season points
 - League activity log for every move
 
 **Design and development**
@@ -41,7 +42,7 @@ Last updated: 2026-11-26 (Built and Known gaps refreshed).
 
 | Gap | Why it matters |
 | --- | --- |
-| No trades | The last core in-season move. Draft picks already track current and original owners, so picks can be traded too |
+| Trades are basic | Offers, accept or reject, cancel and commissioner approval work; counter-offers, league votes, a review period and pick trades don't yet |
 | No expected goals (xG) | The one scoring stat still not loaded (`NOT_TRACKED_YET`). MoneyPuck needs permission; we can build our own model from shot location and type |
 | No public hosting | The live site runs on Mig's Mac through ngrok; it goes down when the Mac sleeps |
 | Not on GitHub | No off-machine backup; CI and the nightly ingest workflow can't run (no remote set, and the `gh` login expired) |
@@ -70,7 +71,7 @@ Items marked done keep their numbers so earlier references still work.
 8. Email for password reset and league invites.
 
 ### Then: the rest of the big-app feature set
-9. Trades: offers, counter-offers, accept and reject, commissioner veto or league vote, review period, pick trades.
+9. Trades: offers, accept and reject, and commissioner veto are built. Still to do: counter-offers, a league vote, a review period and pick trades.
 10. ~~Playoffs: bracket settings, seeding from standings.~~ Done (third-place game included; a full consolation bracket is still open).
 11. More formats: categories (rotisserie and H2H categories), auction drafts, FAAB waivers, keeper and dynasty leagues.
 12. Notifications (email, then push) and a league chat or message board.
