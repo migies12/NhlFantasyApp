@@ -1,7 +1,7 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { nextPollDelay } from "./live";
-import { addDays, backfillScoringPlays, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
+import { CATCH_UP_EVERY_MS, dailyRefreshDue, easternDate, isInPlay, nextPollDelay } from "./live";
+import { addDays, backfillScoringPlays, catchUpGames, dailyRefresh, DAILY_EVERY_HOURS, lastDailyRefresh, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -12,6 +12,8 @@ const HELP = `Usage:
                                     confirmed starting goalies, special-teams units (run often)
   pnpm ingest live [--once]         Live watcher: keeps today's games, scores and fantasy points current,
                                     every minute while games are on, then sleeps until the next puck drop.
+                                    Also catches up missed finals (every 30 min) and, with no game on, refreshes
+                                    standings, rosters, units and season totals (every 12 h).
                                     Leave it running next to the live server (see docs/OPERATIONS.md)
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
   pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
@@ -53,11 +55,24 @@ async function main() {
       break;
     case "live": {
       const stamp = () => new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+      let lastCatchUp = 0;
       for (;;) {
-        const now = new Date();
         let wait = 60_000;
         try {
-          const r = await liveCycle(db, api, now);
+          // Missed finals and schedule changes first (on start, then every 30 minutes).
+          if (Date.now() - lastCatchUp >= CATCH_UP_EVERY_MS) {
+            const c = await catchUpGames(db, api, easternDate(new Date()));
+            lastCatchUp = Date.now();
+            if (c.ok || c.failed) console.log(`${stamp()} ET: catch-up processed ${c.ok} finished games${c.failed ? `, ${c.failed} failed` : ""}`);
+          }
+          const r = await liveCycle(db, api, new Date());
+          const now = new Date();
+          const anyInPlay = r.games.some((g) => isInPlay(g, now));
+          // Standings, rosters, units and season totals once nothing is on the ice.
+          if (dailyRefreshDue(await lastDailyRefresh(db), now, anyInPlay, DAILY_EVERY_HOURS)) {
+            const d = await dailyRefresh(db, api, now, () => {});
+            console.log(`${stamp()} ET: full refresh done (standings, rosters, ${d.units} unit spots, ${d.totals} season-total lines)`);
+          }
           wait = nextPollDelay(r.games, new Date());
           const on = r.games.filter((g) => g.state === "LIVE" || g.state === "CRIT").length;
           console.log(`${stamp()} ET: ${r.games.length} games today, ${on} on now, ${r.live} updated, ${r.finished} finished${r.failed ? `, ${r.failed} failed` : ""}; next check in ${Math.round(wait / 60_000)} min`);
