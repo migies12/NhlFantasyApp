@@ -59,7 +59,7 @@ in `.env` (the live `nhl` database).
 
 `pnpm ingest today` is still the manual catch-up. A macOS LaunchAgent can run it every 30 minutes
 (`pnpm refresh:on`, `refresh:status`, `refresh:off`; logs in `.logs/`), but Mig keeps it off; the live watcher covers game days.
-Once hosted, `.github/workflows/nightly-ingest.yml` runs `pnpm ingest daily` every morning.
+On the Oracle server, cron runs `pnpm ingest daily` every morning (deploy/README.md). `.github/workflows/nightly-ingest.yml` is manual only.
 
 ## Checkouts and servers on Mig's Mac
 
@@ -88,12 +88,12 @@ Ask Mig first: the restart means about a minute of downtime for friends using th
 `.github/workflows/ci.yml` runs install, typecheck, tests and the web build on pushes to `main` and on pull requests.
 It starts working once the repository is on GitHub.
 
-## Hosting (proposed, not done)
+## Hosting (Oracle Cloud, in progress)
 
-Vercel for the web app and Neon for Postgres. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
-in Vercel, add `DATABASE_URL` as a GitHub Actions secret for the nightly ingest, and add scheduled jobs for
-game-day refreshes and waiver processing. Images are stored in Postgres today; move them to object storage
-(for example Vercel Blob or S3) if they grow.
+The plan is one Oracle Cloud Always Free server (Ampere ARM, Toronto) running everything in Docker Compose:
+Postgres, the site, the sandbox, the live watcher, the reserved ngrok link, nightly backups and the morning
+`pnpm ingest daily`. Signup steps, the move from the Mac and everyday commands are in [deploy/README.md](../deploy/README.md).
+Until the move happens, the Mac setup above is still live.
 
 ## Sandbox (dev mode with fake leagues)
 

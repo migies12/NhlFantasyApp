@@ -8,3 +8,6 @@ dist
 .logs
 .env.sandbox
 .next-sandbox
+deploy/.env
+deploy/backups
+deploy/logs

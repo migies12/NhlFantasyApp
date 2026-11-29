@@ -1,0 +1,98 @@
+# Rink Lab on one server (Oracle Cloud Always Free, Ubuntu, ARM). Settings live in deploy/.env (see .env.example).
+# Start or update everything with: bash deploy/deploy.sh
+name: rinklab
+
+x-app: &app
+  image: rinklab-app
+  restart: unless-stopped
+  init: true
+  depends_on:
+    db: { condition: service_healthy }
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nhl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: nhl
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    # Only reachable from the server itself, never from the internet.
+    ports: ["127.0.0.1:5432:5432"]
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nhl -d nhl"]
+      interval: 5s
+      retries: 20
+
+  # The real site.
+  web:
+    <<: *app
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://nhl:${POSTGRES_PASSWORD}@db:5432/nhl
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in deploy/.env}
+      BETTER_AUTH_URL: ${PUBLIC_URL:-}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      # "Try the sandbox" toggle. Set SANDBOX_TOGGLE= (empty) in deploy/.env to turn it off.
+      RINK_LAB_SANDBOX_UPSTREAM: ${SANDBOX_TOGGLE-http://sandbox:3003}
+    command: ["pnpm", "--filter", "@nhl/web", "exec", "next", "start", "-p", "3000"]
+    ports: ["127.0.0.1:3000:3000"]
+
+  # The sandbox server (fake leagues), reached through the toggle on the real site.
+  sandbox:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://nhl:${POSTGRES_PASSWORD}@db:5432/nhl_sandbox
+      BETTER_AUTH_SECRET: ${SANDBOX_AUTH_SECRET:?set SANDBOX_AUTH_SECRET in deploy/.env}
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3003${PUBLIC_URL:+,${PUBLIC_URL}}
+      RINK_LAB_SANDBOX: "1"
+      NEXT_DIST_DIR: .next-sandbox
+    command: ["pnpm", "--filter", "@nhl/web", "exec", "next", "start", "-p", "3003"]
+
+  # Live watcher: keeps games and fantasy points current during NHL games.
+  live:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://nhl:${POSTGRES_PASSWORD}@db:5432/nhl
+    command: ["pnpm", "ingest", "live"]
+
+  # Public link. Uses Mig's reserved ngrok domain, so the address friends already have keeps working.
+  ngrok:
+    image: ngrok/ngrok:3
+    restart: unless-stopped
+    profiles: ["ngrok"]
+    depends_on: [web]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    command: ["http", "--url=${NGROK_DOMAIN:-}", "web:3000"]
+
+  # Alternative public link without ngrok's limits: your own hostname with free automatic HTTPS.
+  # Needs ports 80 and 443 open (deploy/README.md, "Option B").
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    profiles: ["caddy"]
+    depends_on: [web]
+    ports: ["80:80", "443:443"]
+    command: ["caddy", "reverse-proxy", "--from", "${SITE_HOSTNAME:-}", "--to", "web:3000"]
+    volumes: ["caddy:/data"]
+
+  # One-off jobs: docker compose run --rm tools pnpm ingest today
+  tools:
+    image: rinklab-app
+    profiles: ["tools"]
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://nhl:${POSTGRES_PASSWORD}@db:5432/nhl
+    command: ["pnpm", "ingest"]
+
+volumes:
+  pgdata:
+  caddy:

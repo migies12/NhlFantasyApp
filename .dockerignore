@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/.next-sandbox
+**/.turbo
+**/dist
+.git
+.env
+.env.*
+!.env.example
+.logs
+deploy/.env
+deploy/backups

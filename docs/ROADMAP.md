@@ -78,7 +78,7 @@ Items keep their numbers so earlier references still work; done items are struck
 13. Commissioner tools: undo a move, edit rosters, force a lineup, lock settings.
 
 ### Later: go public and keep it running (after the features above)
-7. Host on Vercel + Neon, with scheduled jobs for ingest, waivers and week finalizing.
+7. Host on an Oracle Cloud Always Free server (one ARM VM, Docker Compose; setup in `deploy/`). In progress: Mig creates the account.
 8. Email for password reset and league invites.
 12. Notifications (email, then push) and a league chat or message board. Include a weekly **waiver recap** posted
     to the league (item 27, as Sleeper does). Make the site installable on phones (home-screen icon and web push)
@@ -136,5 +136,5 @@ What Mig likes and wants kept: the kinds of stats already shown, and the PP1/PP2
 
 - **MoneyPuck**: permission needed before using their data. Until then, build our own xG (item 15).
 - **GitHub**: Mig needs to log in again with `gh auth login`.
-- **Hosting**: Mig's go-ahead and accounts for Vercel and Neon.
+- **Hosting**: Mig creates the Oracle Cloud account and server (deploy/README.md, Part 1).
 - **Automatic refreshes**: an always-on server, which Mig will set up later.
