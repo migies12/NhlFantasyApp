@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { InvitePanel } from "@/components/league/InvitePanel";
 import { StandingsTable } from "@/components/league/StandingsTable";
 import { CentreIce, iceFromMatchup } from "@/components/league/CentreIce";
+import { LiveNote, LiveRefresh } from "@/components/LiveScores";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { cardCls } from "@/components/ui";
 import { skaterLine } from "@/lib/fantasy";
@@ -59,7 +60,8 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
       {ice && full && (
         <section className="space-y-3">
           <h2 className="section-title">Your {full.week.kind === "playoff" ? "playoff " : ""}matchup</h2>
-          <CentreIce {...ice} href={`/leagues/${id}/matchups/${full.id}`} label={`${ice.week} matchup. Open the full matchup`} />
+          {ice.live && <LiveRefresh info={full.live} />}
+          <CentreIce {...ice} href={`/leagues/${id}/matchups/${full.id}`} label={`${ice.week} matchup. Open the full matchup`} foot={ice.live ? <LiveNote info={full.live} /> : undefined} />
         </section>
       )}
 

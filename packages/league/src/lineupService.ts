@@ -1,9 +1,10 @@
 /** Daily lineup use cases. Locks are checked here, on the server, for every save. */
-import { fantasyTeams, games, leagueMembers, leagues, leagueWeeks, lineupEntries, matchups, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
+import { fantasyTeams, gameClock, games, leagueMembers, leagues, leagueWeeks, lineupEntries, matchups, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
 import { rankedPlayerPool } from "./draftService";
 import { positionMap } from "./eligibilityService";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
+import { clockLabel, shareLeft } from "./liveGame";
 import { assertLocksKept, isActiveSlot, optimizeDay, resolveLineup, startActive, validateLineup, type Assignment, type LineupPlayer } from "./lineup";
 import { planWeek } from "./planner";
 import { addDaysIso, mondayOf } from "./schedule";
@@ -53,21 +54,61 @@ async function savedLineup(db: Q, teamId: string, day: string): Promise<Assignme
   return rows.map((r) => ({ playerId: r.playerId, slot: r.slot as RosterSlot }));
 }
 
-/** NHL games on `day` keyed by NHL team id: opponent, start time and whether it has started. */
+/** NHL games on `day` keyed by NHL team id: opponent, start time, whether it has started, and the clock while live. */
 async function gamesOn(db: Q, day: string, now: Date) {
   const rows = await db
-    .select({ id: games.id, home: games.homeTeamId, away: games.awayTeamId, start: games.startTimeUtc, state: games.state, homeScore: games.homeScore, awayScore: games.awayScore })
+    .select({
+      id: games.id,
+      gameType: games.gameType,
+      home: games.homeTeamId,
+      away: games.awayTeamId,
+      start: games.startTimeUtc,
+      state: games.state,
+      homeScore: games.homeScore,
+      awayScore: games.awayScore,
+      period: gameClock.period,
+      periodType: gameClock.periodType,
+      clock: gameClock.clock,
+      secondsRemaining: gameClock.secondsRemaining,
+      inIntermission: gameClock.inIntermission,
+    })
     .from(games)
+    .leftJoin(gameClock, eq(gameClock.gameId, games.id))
     .where(and(eq(games.gameDate, day), inArray(games.gameType, [2, 3])));
   const abbrevs = new Map((await db.select({ id: nhlTeams.id, abbrev: nhlTeams.abbrev }).from(nhlTeams)).map((t) => [t.id, t.abbrev]));
-  const byTeam = new Map<number, { gameId: number; opponent: string; home: boolean; start: string | null; started: boolean; state: string; score: string | null }>();
+  const byTeam = new Map<number, LineupGame>();
   for (const g of rows) {
     const started = !["FUT", "PRE"].includes(g.state) || (!!g.start && g.start.getTime() <= now.getTime());
+    const final = g.state === "OFF" || g.state === "FINAL";
     const score = g.homeScore != null && g.awayScore != null && started ? `${g.awayScore}-${g.homeScore}` : null;
-    byTeam.set(g.home, { gameId: g.id, opponent: abbrevs.get(g.away) ?? "?", home: true, start: g.start?.toISOString() ?? null, started, state: g.state, score });
-    byTeam.set(g.away, { gameId: g.id, opponent: abbrevs.get(g.home) ?? "?", home: false, start: g.start?.toISOString() ?? null, started, state: g.state, score });
+    const c = g.period == null ? null : { period: g.period, periodType: g.periodType, clock: g.clock, secondsRemaining: g.secondsRemaining, inIntermission: !!g.inIntermission };
+    const live = started && !final && ["LIVE", "CRIT"].includes(g.state);
+    const base = { gameId: g.id, start: g.start?.toISOString() ?? null, started, state: g.state, score };
+    const extra = {
+      /** "2nd 12:34" while the game is on (from the live watcher), otherwise null. */
+      clock: live ? clockLabel(c, g.gameType) : null,
+      /** Share of the game still to play: 1 before it starts, 0 once over. */
+      left: !started ? 1 : final ? 0 : shareLeft(c),
+      /** "OT" or "SO" when a finished game went past regulation. */
+      ended: final && c && c.period != null && c.period > 3 ? ((c.periodType === "SO" ? "SO" : "OT") as "OT" | "SO") : null,
+    };
+    byTeam.set(g.home, { ...base, opponent: abbrevs.get(g.away) ?? "?", home: true, ...extra });
+    byTeam.set(g.away, { ...base, opponent: abbrevs.get(g.home) ?? "?", home: false, ...extra });
   }
   return byTeam;
+}
+
+export interface LineupGame {
+  gameId: number;
+  opponent: string;
+  home: boolean;
+  start: string | null;
+  started: boolean;
+  state: string;
+  score: string | null;
+  clock: string | null;
+  left: number;
+  ended: "OT" | "SO" | null;
 }
 
 async function teamContext(db: Q, teamId: string, userId: string) {

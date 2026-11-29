@@ -1,8 +1,8 @@
 import { addDaysIso, getMatchup, isLeagueError, type MatchupView } from "@nhl/league";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AutoRefresh } from "@/components/AutoRefresh";
 import { Jersey } from "@/components/Jersey";
+import { LiveNote, LiveRefresh, TickNumber } from "@/components/LiveScores";
 import { CentreIce, iceFromMatchup } from "@/components/league/CentreIce";
 import { gameText, isLive } from "@/lib/games";
 import { requireDb } from "@/lib/leagues";
@@ -14,6 +14,12 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-
 type Side = NonNullable<MatchupView["home"]>;
 const ORDER = ["C", "LW", "RW", "D", "UTIL", "G", "BN", "IR"];
 
+const projTitle = (p: Side["players"][number]) => {
+  const live = isLive(p.game) && p.active;
+  const parts = [p.gamesLeft ? `${p.gamesLeft} game${p.gamesLeft === 1 ? "" : "s"} left` : null, live ? "the rest of tonight's game" : null].filter(Boolean).join(" plus ");
+  return `${parts} at ${p.fptsPerGame.toFixed(2)} points per game`;
+};
+
 function Lineup({ side }: { side: Side }) {
   const players = [...side.players].sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot));
   return (
@@ -21,7 +27,7 @@ function Lineup({ side }: { side: Side }) {
       <h2 className="sub-title mb-2">{side.name}</h2>
       <div className="table-wrap">
         <table className="stat-table">
-          <thead><tr><th>Slot</th><th>Player</th><th className="r" title="Fantasy points that day">Day</th><th className="r" title="Fantasy points this week in an active slot">Week</th><th className="r" title="Points expected from games left this week in an active slot (points per game × games left)">Proj</th></tr></thead>
+          <thead><tr><th>Slot</th><th>Player</th><th className="r" title="Fantasy points that day">Day</th><th className="r" title="Fantasy points this week in an active slot">Week</th><th className="r" title="Points expected from games left this week in an active slot, including the rest of a game in progress (points per game × games left)">Proj</th></tr></thead>
           <tbody>
             {players.map((p) => (
               <tr key={p.playerId} className={p.active ? "" : "[&>td]:text-[var(--ink-3)]"}>
@@ -35,10 +41,10 @@ function Lineup({ side }: { side: Side }) {
                     </span>
                   </Link>
                 </td>
-                <td className={`r pts !text-lg ${!p.dayPoints ? "zero" : ""}`}>{p.dayPoints == null ? "–" : p.dayPoints.toFixed(1)}</td>
-                <td className="r">{p.weekPoints.toFixed(1)}</td>
-                <td className="r text-[var(--ink-2)]" title={p.gamesLeft ? `${p.gamesLeft} game${p.gamesLeft === 1 ? "" : "s"} left × ${p.fptsPerGame.toFixed(2)} per game` : undefined}>
-                  {p.gamesLeft ? `+${p.projectedLeft.toFixed(1)}` : "–"}
+                <td className={`r pts !text-lg ${!p.dayPoints ? "zero" : ""}`}><TickNumber value={p.dayPoints} /></td>
+                <td className="r"><TickNumber value={p.weekPoints} /></td>
+                <td className="r text-[var(--ink-2)]" title={p.projectedLeft ? projTitle(p) : undefined}>
+                  {p.projectedLeft ? `+${p.projectedLeft.toFixed(1)}` : "–"}
                 </td>
               </tr>
             ))}
@@ -49,7 +55,8 @@ function Lineup({ side }: { side: Side }) {
   );
 }
 
-const dayTotal = (side: Side | null | undefined) => side?.players.reduce((s, p) => s + (p.dayPoints ?? 0), 0) ?? 0;
+/** Points that day from active slots only (bench points don't count). */
+const dayTotal = (side: Side | null | undefined) => Math.round(100 * (side?.players.reduce((s, p) => s + (p.active ? p.dayPoints ?? 0 : 0), 0) ?? 0)) / 100;
 
 export default async function MatchupPage({ params, searchParams }: { params: Promise<{ id: string; matchupId: string }>; searchParams: Promise<{ day?: string }> }) {
   const { id, matchupId } = await params;
@@ -69,12 +76,12 @@ export default async function MatchupPage({ params, searchParams }: { params: Pr
   const ice = iceFromMatchup(m, mineId);
   return (
     <div className="space-y-5">
-      {!m.final && <AutoRefresh seconds={60} />}
+      {!m.final && <LiveRefresh info={m.live} />}
       <Link href={`/leagues/${id}/scoreboard?week=${m.week.week}`} className="crumb">← Week {m.week.week} scoreboard</Link>
-      <CentreIce {...ice} label={`${ice.week} matchup`} foot={<span>{fmtDay(m.week.start)} – {fmtDay(m.week.end)}{live ? <>, <span className="live-pill !text-sm !font-normal"><span className="live-dot" />updates every minute</span></> : ""}</span>} />
+      <CentreIce {...ice} label={`${ice.week} matchup`} foot={<><span>{fmtDay(m.week.start)} – {fmtDay(m.week.end)}</span>{live && <LiveNote info={m.live} />}</>} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="chip"><div className="stat-label">{m.home?.name ?? "Home"} {m.day === m.today ? "today" : fmtDay(m.day)}</div><div className="chip-value">{dayTotal(m.home).toFixed(1)}</div></div>
-        <div className="chip"><div className="stat-label">{m.away?.name ?? "Opponent"} {m.day === m.today ? "today" : fmtDay(m.day)}</div><div className="chip-value">{m.away ? dayTotal(m.away).toFixed(1) : "–"}</div></div>
+        <div className="chip"><div className="stat-label">{m.home?.name ?? "Home"} {m.day === m.today ? "today" : fmtDay(m.day)}</div><div className="chip-value"><TickNumber value={dayTotal(m.home)} /></div></div>
+        <div className="chip"><div className="stat-label">{m.away?.name ?? "Opponent"} {m.day === m.today ? "today" : fmtDay(m.day)}</div><div className="chip-value"><TickNumber value={m.away ? dayTotal(m.away) : null} /></div></div>
         <div className="chip"><div className="stat-label">Games left</div><div className="chip-value">{m.home?.gamesLeft ?? 0} <span className="text-sm font-semibold text-[var(--ink-2)]">vs {m.away?.gamesLeft ?? "–"}</span></div></div>
         <div className="chip"><div className="stat-label">{m.final ? "Margin" : "Lead"}</div><div className="chip-value truncate">{homePts === awayPts ? "Even" : `+${Math.abs(homePts - awayPts).toFixed(1)} ${(homeLeads ? m.home?.abbrev ?? m.home?.name : m.away?.abbrev ?? m.away?.name ?? "Median") ?? ""}`}</div></div>
       </div>

@@ -387,6 +387,7 @@ tr.moving td { background: var(--boards); }
   .btn:active:not(:disabled), .move-btn:active:not(:disabled) { transform: scale(0.97); }
   .stat-table tbody td { transition: background-color 120ms; }
   .flash, tr.flash > td { animation: flash 1.2s ease-out; }
+  .ticked { animation: tick 1.6s ease-out; border-radius: 3px; }
 
   .nav-progress { transition: width 8s cubic-bezier(0.1, 0.6, 0.2, 1), opacity 200ms; }
   .nav-progress[data-state="idle"] { transition: none; }
@@ -400,6 +401,7 @@ tr.moving td { background: var(--boards); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-3px); } }
 @keyframes lamp { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tick { from { background-color: var(--glass); } }
 @keyframes flash { from { background-color: color-mix(in srgb, var(--blue-fill) 14%, transparent); } }
 
 /* Phones: tighter tables so the lineup fits 375px without sideways scrolling. */

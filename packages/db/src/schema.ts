@@ -428,6 +428,22 @@ export const gameStarters = pgTable(
   (t) => [primaryKey({ columns: [t.gameId, t.teamId] })],
 );
 
+/**
+ * Where a game in progress stands (period and clock), from the NHL score feed. Written by the live
+ * watcher (`pnpm ingest live`) every minute or so while games are on; one row per game, overwritten.
+ */
+export const gameClock = pgTable("game_clock", {
+  gameId: bigint("game_id", { mode: "number" }).primaryKey().references(() => games.id, { onDelete: "cascade" }),
+  period: smallint("period"),
+  /** REG, OT or SO */
+  periodType: text("period_type"),
+  /** Time left in the period, "MM:SS" */
+  clock: text("clock"),
+  secondsRemaining: integer("seconds_remaining"),
+  inIntermission: boolean("in_intermission").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /* ------------------------------------------------------------------ *
  * Drafts and rosters. Rules live in @nhl/league (draft.ts).           *
  * ------------------------------------------------------------------ */

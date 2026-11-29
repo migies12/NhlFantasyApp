@@ -15,4 +15,11 @@ describe("projectMatchup", () => {
   it("a big lead with few games left is nearly safe", () => {
     expect(projectMatchup({ current: 120, remaining: [2] }, { current: 80, remaining: [2, 2, 2] }).winChance).toBeGreaterThan(0.95);
   });
+  it("expects only the rest of a game in progress", () => {
+    const half = projectMatchup({ current: 10, remaining: [{ ppg: 4, share: 0.5 }] }, { current: 10, remaining: [] });
+    expect(half.projected).toEqual([12, 10]);
+    const whole = projectMatchup({ current: 10, remaining: [4] }, { current: 12, remaining: [] });
+    const late = projectMatchup({ current: 10, remaining: [{ ppg: 4, share: 0.1 }] }, { current: 12, remaining: [] });
+    expect(late.winChance).toBeLessThan(whole.winChance);
+  });
 });

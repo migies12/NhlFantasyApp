@@ -35,8 +35,30 @@ pnpm ingest totals            # season totals for every player, 2010-11 to now (
 pnpm ingest totals 20262027   # just one season (re-run now and then to refresh this season's line)
 ```
 
-Refresh is manual for now (`pnpm ingest today`). A macOS LaunchAgent can run it every 30 minutes
-(`pnpm refresh:on`, `refresh:status`, `refresh:off`; logs in `.logs/`), but Mig keeps it off.
+### Live scores during games (`pnpm ingest live`)
+
+The live watcher keeps today's games current so fantasy matchups move during NHL games:
+
+- While any game is on, it reads the NHL score feed once a minute (one request), then each game in progress
+  (boxscore, play-by-play, shifts) and writes the stats so far. Games stay unprocessed (`processedAt` empty)
+  until they end, when the normal full pass runs, plus starting goalies.
+- Period and clock go to `game_clock`, so lineups show "2nd 12:34" and live win chances only expect the rest of a game.
+- With nothing on, it sleeps until 5 minutes before the next puck drop (at most 30 minutes at a time).
+- Matchup, scoreboard and league home pages refresh themselves every 30 seconds while games are on and say
+  "Live, updated just now". If the watcher stops, they say when scores were last updated instead.
+
+Run it next to the live server (same Mac, so it is up exactly when the site is):
+
+```bash
+cd ~/repos/nhl-stats-main
+nohup pnpm ingest live > .logs/live-watcher.log 2>&1 &
+```
+
+`pnpm ingest live --once` runs a single pass. Stop it with `pkill -f "cli.ts live"`. It writes to the `DATABASE_URL`
+in `.env` (the live `nhl` database).
+
+`pnpm ingest today` is still the manual catch-up. A macOS LaunchAgent can run it every 30 minutes
+(`pnpm refresh:on`, `refresh:status`, `refresh:off`; logs in `.logs/`), but Mig keeps it off; the live watcher covers game days.
 Once hosted, `.github/workflows/nightly-ingest.yml` runs `pnpm ingest daily` every morning.
 
 ## Checkouts and servers on Mig's Mac
@@ -59,6 +81,7 @@ Ask Mig first: the restart means about a minute of downtime for friends using th
 4. Build: `pnpm --filter @nhl/web build` in `nhl-stats-main`. This overwrites the `.next` folder the live server
    is using, so restart straight away.
 5. Restart `pnpm start -p 3000` and check the site through the ngrok link.
+6. If the live watcher is running, restart it too (`pkill -f "cli.ts live"`, then start it as above) so it runs the new code.
 
 ## CI
 
