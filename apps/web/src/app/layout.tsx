@@ -31,15 +31,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen antialiased">
         <Suspense fallback={null}><NavProgress /></Suspense>
         <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--ice)]">
-          <nav className="frame flex min-h-[58px] flex-wrap items-center gap-x-4 sm:flex-nowrap sm:gap-x-[26px]">
+          <nav className="frame flex min-h-[58px] items-center gap-x-4 sm:gap-x-[26px]">
             <Wordmark />
-            <span className="order-3 -mt-1 flex w-full items-center gap-5 overflow-x-auto [scrollbar-width:none] sm:order-none sm:mt-0 sm:w-auto sm:gap-[26px]">
-              <NavLink href="/">Players</NavLink>
-              <NavLink href="/teams">Teams</NavLink>
-              <NavLink href="/fantasy">Fantasy scoring</NavLink>
-              <NavLink href="/leagues">Leagues</NavLink>
-            </span>
-            <span className="ml-auto flex items-center gap-4 py-2 text-sm font-semibold text-[var(--ink-2)]">
+            <NavLink href="/leagues">My Teams</NavLink>
+            <span className="ml-auto flex items-center gap-3 py-2 sm:gap-4 text-sm font-semibold text-[var(--ink-2)]">
               <SandboxEntry />
               {user ? (
                 <>

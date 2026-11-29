@@ -16,6 +16,7 @@ export function LeagueTabs({ leagueId, canEditSettings, draftLive, myTeamId }: {
     { href: `${base}/schedule`, label: "Schedule" },
     { href: `${base}/playoffs`, label: "Playoffs" },
     { href: `${base}/players`, label: "Players" },
+    { href: `${base}/nhl-teams`, label: "NHL teams" },
     { href: `${base}/waivers`, label: "Waivers" },
     { href: `${base}/trades`, label: "Trades" },
     { href: `${base}/draft`, label: draftLive ? "Draft (live)" : "Draft" },
