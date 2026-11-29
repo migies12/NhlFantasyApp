@@ -44,6 +44,11 @@ The live watcher keeps today's games current so fantasy matchups move during NHL
   until they end, when the normal full pass runs, plus starting goalies.
 - Period and clock go to `game_clock`, so lineups show "2nd 12:34" and live win chances only expect the rest of a game.
 - With nothing on, it sleeps until 5 minutes before the next puck drop (at most 30 minutes at a time).
+- Every 30 minutes (and when it starts) it re-reads the schedule for the past week and the next two and processes
+  any finished game it missed, so a night the Mac slept through catches up on its own.
+- When no game is on and the last full refresh is 12 hours old, it refreshes standings, rosters and player bios,
+  PP/PK units, starting goalies and this season's NHL totals (job `watcher:daily` in `ingest_runs`). Standings
+  also refresh after every final.
 - Matchup, scoreboard and league home pages refresh themselves every 30 seconds while games are on and say
   "Live, updated just now". If the watcher stops, they say when scores were last updated instead.
 

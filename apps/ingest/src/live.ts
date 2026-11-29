@@ -45,3 +45,15 @@ export function nextPollDelay(list: WatchedGame[], now: Date, pacing: PollPacing
 export function easternDate(now: Date) {
   return now.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
+
+/** Re-read the schedule and process missed finals this often (and on start). */
+export const CATCH_UP_EVERY_MS = 30 * 60_000;
+
+/**
+ * Whether the watcher should run the full refresh (standings, rosters, units, season totals) now:
+ * never while a game is on, and only when the last one is older than `everyHours`.
+ */
+export function dailyRefreshDue(last: Date | null, now: Date, anyInPlay: boolean, everyHours = 12) {
+  if (anyInPlay) return false;
+  return !last || now.getTime() - last.getTime() >= everyHours * 3_600_000;
+}

@@ -1,6 +1,7 @@
 import {
   clockToSeconds,
   fetchSeasonTotals,
+  seasonForDate,
   type BoxscoreGoalie,
   type BoxscoreSkater,
   parseShiftReport,
@@ -280,6 +281,8 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number, opt
   }
 
   await db.transaction(async (tx) => {
+    // The live watcher and a manual ingest may process the same game at once; take turns per game.
+    await tx.execute(sql`select pg_advisory_xact_lock(${gameId})`);
     await tx.delete(events).where(eq(events.gameId, gameId));
     await tx.delete(shifts).where(eq(shifts.gameId, gameId));
     await tx.delete(playerGameStats).where(eq(playerGameStats.gameId, gameId));
@@ -343,8 +346,10 @@ export async function processPendingGames(db: AnyDb, api: NhlClient, season?: nu
       ok++;
       log(`game ${id}: ${r.events} events, ${r.shifts} shifts (${r.shiftSource}), ${r.players} player lines`);
     } catch (e) {
-      failed.push({ gameId: id, error: String(e) });
-      log(`game ${id} failed: ${String(e)}`);
+      // Postgres errors quote the whole query; keep the log readable.
+      const msg = String((e as { cause?: unknown })?.cause ?? e).slice(0, 300);
+      failed.push({ gameId: id, error: msg });
+      log(`game ${id} failed: ${msg}`);
     }
   }
   return { ok, failed };
@@ -392,10 +397,11 @@ export async function liveCycle(db: AnyDb, api: NhlClient, now: Date, log = cons
       await processGame(db, api, g.id, { live: true });
       updated++;
     } catch (e) {
-      log(`live game ${g.id} failed: ${String(e)}`);
+      log(`live game ${g.id} failed: ${String((e as { cause?: unknown })?.cause ?? e).slice(0, 300)}`);
     }
   }
   const finished = await processPendingGames(db, api, undefined, log);
+  if (finished.ok > 0) await syncStandings(db, api).catch((e) => log(`standings failed: ${String(e)}`));
   // Starting goalies are known once a game is under way; look them up until both are stored.
   const inPlay = list.filter((x) => LIVE_STATES.has(x.state)).map((x) => x.id);
   if (inPlay.length) {
@@ -403,6 +409,50 @@ export async function liveCycle(db: AnyDb, api: NhlClient, now: Date, log = cons
     if (inPlay.some((id) => (known.find((k) => k.gameId === id)?.n ?? 0) < 2)) await syncConfirmedStarters(db, api, today).catch(() => 0);
   }
   return { games: list, live: updated, finished: finished.ok, failed: finished.failed.length };
+}
+
+/**
+ * Catch-up for the live watcher: re-reads the schedule for the past week and the next two, so games the
+ * watcher missed (the Mac was asleep, a late game crossed midnight) get their final state, then fully
+ * processes every finished game that hasn't been. Cheap: about three schedule requests plus the games.
+ */
+export async function catchUpGames(db: AnyDb, api: NhlClient, today: string, log = console.log) {
+  const scheduled = await syncSchedule(db, api, addDays(today, -7), addDays(today, 14));
+  const res = await processPendingGames(db, api, undefined, log);
+  return { scheduled, ok: res.ok, failed: res.failed.length };
+}
+
+/** Jobs whose success counts as the day's full refresh (the manual `daily` too). */
+const DAILY_JOBS = ["daily", "watcher:daily"];
+/** Hours between full refreshes; with nothing on the ice it runs at most about twice a day. */
+export const DAILY_EVERY_HOURS = 12;
+
+/** When the last full refresh finished, from `ingest_runs`. */
+export async function lastDailyRefresh(db: AnyDb) {
+  const [r] = await db
+    .select({ at: ingestRuns.finishedAt })
+    .from(ingestRuns)
+    .where(and(inArray(ingestRuns.job, DAILY_JOBS), eq(ingestRuns.ok, true)))
+    .orderBy(desc(ingestRuns.finishedAt))
+    .limit(1);
+  return r?.at ?? null;
+}
+
+/**
+ * Everything the site shows besides game stats: standings, rosters and player bios, PP/PK units, starting
+ * goalies and this season's NHL totals (career tabs, Players page). Run by the watcher when no game is on.
+ */
+export async function dailyRefresh(db: AnyDb, api: NhlClient, now: Date, log = console.log) {
+  return recordRun(db, "watcher:daily", async () => {
+    const today = easternDate(now);
+    const season = seasonForDate(now);
+    await syncStandings(db, api);
+    await syncRosters(db, api);
+    const starters = await syncConfirmedStarters(db, api, today);
+    const units = await syncSpecialTeams(db, season);
+    const totals = await syncSeasonTotals(db, api, season, log);
+    return { starters, units, totals };
+  });
 }
 
 /** How many recent games define a team's current special-teams units. */
