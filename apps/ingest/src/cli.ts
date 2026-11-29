@@ -1,6 +1,7 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { addDays, backfillScoringPlays, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
+import { nextPollDelay } from "./live";
+import { addDays, backfillScoringPlays, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -9,6 +10,9 @@ const HELP = `Usage:
   pnpm ingest rosters               Refresh rosters and player bios
   pnpm ingest today                 Quick refresh for game days: today's scores, finished games,
                                     confirmed starting goalies, special-teams units (run often)
+  pnpm ingest live [--once]         Live watcher: keeps today's games, scores and fantasy points current,
+                                    every minute while games are on, then sleeps until the next puck drop.
+                                    Leave it running next to the live server (see docs/OPERATIONS.md)
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
   pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
   pnpm ingest totals [from] [to]    Season totals for every player from the NHL stats API, for past seasons
@@ -47,6 +51,24 @@ async function main() {
         return { scheduled, ...res, starters, units };
       }).then(summarize);
       break;
+    case "live": {
+      const stamp = () => new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+      for (;;) {
+        const now = new Date();
+        let wait = 60_000;
+        try {
+          const r = await liveCycle(db, api, now);
+          wait = nextPollDelay(r.games, new Date());
+          const on = r.games.filter((g) => g.state === "LIVE" || g.state === "CRIT").length;
+          console.log(`${stamp()} ET: ${r.games.length} games today, ${on} on now, ${r.live} updated, ${r.finished} finished${r.failed ? `, ${r.failed} failed` : ""}; next check in ${Math.round(wait / 60_000)} min`);
+        } catch (e) {
+          console.error(`${stamp()} ET: live check failed: ${String(e)}`);
+        }
+        if (arg === "--once") break;
+        await new Promise((r) => setTimeout(r, wait));
+      }
+      break;
+    }
     case "schedule": {
       const season = Number(arg ?? seasonForDate(new Date()));
       const n = await recordRun(db, `schedule:${season}`, () => syncSchedule(db, api, `${String(season).slice(0, 4)}-09-15`, `${String(season).slice(4)}-07-01`));

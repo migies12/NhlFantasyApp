@@ -8,10 +8,11 @@ import {
   type PlayByPlayResponse,
   type ScheduleGame,
 } from "@nhl/api";
-import { events, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
+import { events, gameClock, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
 import { assignUnits, normalizePlayByPlay, onIceShotCounts, scoringPlayStats, specialTeamsUsage, toiByStrength, type GameEvent, type Shift } from "@nhl/stats";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { easternDate, isInPlay, LIVE_STATES } from "./live";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyDb = PgDatabase<PgQueryResultHKT, any>;
@@ -206,12 +207,19 @@ export async function shiftsFromReports(api: NhlClient, pbp: PlayByPlayResponse)
 /**
  * Fetch boxscore, play-by-play and shifts for one finished game, store them,
  * and compute derived on-ice stats. Idempotent: re-running replaces the game's rows.
+ *
+ * With `live`, the game is still being played: its stats so far are written the same way so fantasy
+ * points move during the game, but raw payloads aren't kept (it runs every minute), the slow HTML shift
+ * fallback is skipped, and `processedAt` stays empty so the full pass runs again once the game is final.
  */
-export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
+export async function processGame(db: AnyDb, api: NhlClient, gameId: number, opts: { live?: boolean } = {}) {
+  const live = !!opts.live;
   const [box, pbp, shiftRes] = await Promise.all([api.boxscore(gameId), api.playByPlay(gameId), api.shifts(gameId)]);
-  await saveRaw(db, "nhl-web", `boxscore/${gameId}`, box, gameId);
-  await saveRaw(db, "nhl-web", `play-by-play/${gameId}`, pbp, gameId);
-  await saveRaw(db, "nhl-stats", `shiftcharts/${gameId}`, shiftRes, gameId);
+  if (!live) {
+    await saveRaw(db, "nhl-web", `boxscore/${gameId}`, box, gameId);
+    await saveRaw(db, "nhl-web", `play-by-play/${gameId}`, pbp, gameId);
+    await saveRaw(db, "nhl-stats", `shiftcharts/${gameId}`, shiftRes, gameId);
+  }
 
   await upsertScheduleGames(db, [
     { id: pbp.id, season: pbp.season, gameType: pbp.gameType, gameDate: pbp.gameDate, startTimeUTC: `${pbp.gameDate}T00:00:00Z`, gameState: pbp.gameState, homeTeam: box.homeTeam, awayTeam: box.awayTeam },
@@ -229,7 +237,7 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
       start: (r.period - 1) * 1200 + clockToSeconds(r.startTime),
       end: (r.period - 1) * 1200 + clockToSeconds(r.endTime),
     }));
-  if (sh.length === 0) {
+  if (sh.length === 0 && !live) {
     sh = await shiftsFromReports(api, pbp);
     if (sh.length > 0) {
       shiftSource = "htmlreports";
@@ -307,7 +315,7 @@ export async function processGame(db: AnyDb, api: NhlClient, gameId: number) {
     await insertChunked([...onIce.values()], 500, (c) => tx.insert(playerGameOnIce).values(c));
     await tx
       .update(games)
-      .set({ processedAt: new Date(), state: pbp.gameState, homeScore: box.homeTeam.score, awayScore: box.awayTeam.score })
+      .set({ ...(live ? {} : { processedAt: new Date() }), state: pbp.gameState, homeScore: box.homeTeam.score, awayScore: box.awayTeam.score })
       .where(eq(games.id, gameId));
   });
 
@@ -340,6 +348,61 @@ export async function processPendingGames(db: AnyDb, api: NhlClient, season?: nu
     }
   }
   return { ok, failed };
+}
+
+/**
+ * One read of the NHL score feed for a game day: updates every game's state and score, and the period
+ * and clock of games in progress (`game_clock`). Returns the day's games for pacing the next poll.
+ */
+export async function syncScores(db: AnyDb, api: NhlClient, date: string) {
+  const res = await api.score(date);
+  const list = res.games.map((g) => ({ ...g, gameDate: g.gameDate ?? date }));
+  await upsertScheduleGames(db, list);
+  for (const g of list) {
+    if (!g.clock && !g.periodDescriptor) continue;
+    const row = {
+      period: g.periodDescriptor?.number ?? g.period ?? null,
+      periodType: g.periodDescriptor?.periodType ?? null,
+      clock: g.clock?.timeRemaining ?? null,
+      secondsRemaining: g.clock?.secondsRemaining ?? null,
+      inIntermission: !!g.clock?.inIntermission,
+      updatedAt: new Date(),
+    };
+    await db.insert(gameClock).values({ gameId: g.id, ...row }).onConflictDoUpdate({ target: gameClock.gameId, set: row });
+  }
+  return list.map((g) => ({ id: g.id, state: g.gameState, start: g.startTimeUTC ? new Date(g.startTimeUTC) : null }));
+}
+
+/**
+ * One pass of the live watcher: read the score feed for today (and yesterday while a late game is still
+ * on), write stats so far for games in progress, and fully process games that just ended.
+ */
+export async function liveCycle(db: AnyDb, api: NhlClient, now: Date, log = console.log) {
+  const today = easternDate(now);
+  const yesterday = addDays(today, -1);
+  const [unfinished] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(games)
+    .where(and(eq(games.gameDate, yesterday), inArray(games.state, [...LIVE_STATES])));
+  const days = (unfinished?.n ?? 0) > 0 ? [yesterday, today] : [today];
+  const list = (await Promise.all(days.map((d) => syncScores(db, api, d)))).flat();
+  let updated = 0;
+  for (const g of list.filter((x) => isInPlay(x, now) && x.state !== "FUT" && x.state !== "PRE")) {
+    try {
+      await processGame(db, api, g.id, { live: true });
+      updated++;
+    } catch (e) {
+      log(`live game ${g.id} failed: ${String(e)}`);
+    }
+  }
+  const finished = await processPendingGames(db, api, undefined, log);
+  // Starting goalies are known once a game is under way; look them up until both are stored.
+  const inPlay = list.filter((x) => LIVE_STATES.has(x.state)).map((x) => x.id);
+  if (inPlay.length) {
+    const known = await db.select({ gameId: gameStarters.gameId, n: sql<number>`count(*)::int` }).from(gameStarters).where(inArray(gameStarters.gameId, inPlay)).groupBy(gameStarters.gameId);
+    if (inPlay.some((id) => (known.find((k) => k.gameId === id)?.n ?? 0) < 2)) await syncConfirmedStarters(db, api, today).catch(() => 0);
+  }
+  return { games: list, live: updated, finished: finished.ok, failed: finished.failed.length };
 }
 
 /** How many recent games define a team's current special-teams units. */

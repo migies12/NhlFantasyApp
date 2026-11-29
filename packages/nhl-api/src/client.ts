@@ -3,6 +3,7 @@ import type {
   PlayByPlayResponse,
   RosterResponse,
   ScheduleResponse,
+  ScoreResponse,
   SeasonId,
   ShiftChartResponse,
   StandingsResponse,
@@ -77,6 +78,10 @@ export class NhlClient {
 
   schedule(date: string) {
     return this.get<ScheduleResponse>(`${WEB_API}/schedule/${date}`);
+  }
+  /** Every game on one date with scores, period and clock (one request; what the live watcher polls). */
+  score(date: string) {
+    return this.get<ScoreResponse>(`${WEB_API}/score/${date}`);
   }
   standings(date: string | "now" = "now") {
     return this.get<StandingsResponse>(`${WEB_API}/standings/${date}`);

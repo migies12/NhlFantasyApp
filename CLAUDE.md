@@ -87,4 +87,5 @@ Several Claude threads work on this Mac at once.
 - `~/repos/nhl-stats` is the development checkout; another thread may be on a feature branch there with a
   dev server on port 3001 using the `nhl_dev` database. Don't switch its branch or stop its server.
 - Live data is the `nhl` database; development uses `nhl_dev` (same Docker Postgres).
-- Auto-refresh (`pnpm refresh:on`) exists but stays off by Mig's choice. Refresh data with `pnpm ingest today`.
+- Auto-refresh (`pnpm refresh:on`) exists but stays off by Mig's choice. During games the live watcher
+  (`pnpm ingest live`, see OPERATIONS.md) keeps the live database current; otherwise refresh with `pnpm ingest today`.

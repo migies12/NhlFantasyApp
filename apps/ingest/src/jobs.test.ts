@@ -2,11 +2,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NhlClient } from "@nhl/api";
-import { games, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
+import { gameClock, games, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { processGame, processPendingGames, syncConfirmedStarters, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
+import { liveCycle, processGame, processPendingGames, syncConfirmedStarters, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
 
 const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
@@ -168,5 +168,51 @@ describe("season totals", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ season: 20152016, gameType: 2, goals: 12, ppa: 2, hits: 30, fow: 200, toiSeconds: 45000 });
     expect((await playerCareer(db, 8))[0]).toMatchObject({ position: "G", wins: 15, otl: 4 });
+  });
+});
+
+describe("live watcher (in-memory Postgres)", () => {
+  const LIVE = 2026020200;
+  const box = responses[`/gamecenter/${GAME}/boxscore`] as Record<string, unknown>;
+  const pbp = responses[`/gamecenter/${GAME}/play-by-play`] as Record<string, unknown>;
+  const shiftsRes = responses[`/shiftcharts?cayenneExp=gameId=${GAME}`] as { data: { gameId: number }[] };
+  let state = "LIVE";
+  const liveFetch = (async (url: string) => {
+    const body = (x: unknown) => new Response(JSON.stringify(x));
+    if (url.endsWith("/score/2026-11-22"))
+      return body({
+        games: [
+          {
+            id: LIVE, season: 20262027, gameType: 2, gameDate: "2026-11-22", startTimeUTC: "2026-11-23T00:00:00Z", gameState: state,
+            homeTeam: HOME, awayTeam: AWAY, periodDescriptor: { number: 2, periodType: "REG" },
+            clock: { timeRemaining: "12:34", secondsRemaining: 754, running: true, inIntermission: false },
+          },
+        ],
+      });
+    if (url.endsWith("/score/2026-11-21")) return body({ games: [] });
+    if (url.endsWith(`/gamecenter/${LIVE}/boxscore`)) return body({ ...box, id: LIVE, gameDate: "2026-11-22", gameState: state });
+    if (url.endsWith(`/gamecenter/${LIVE}/play-by-play`)) return body({ ...pbp, id: LIVE, gameDate: "2026-11-22", gameState: state });
+    if (url.endsWith(`gameId=${LIVE}`)) return body({ ...shiftsRes, data: shiftsRes.data.map((r) => ({ ...r, gameId: LIVE })) });
+    return new Response("not found", { status: 404 });
+  }) as unknown as typeof fetch;
+  const liveApi = new NhlClient({ fetchImpl: liveFetch, minIntervalMs: 0 });
+  const evening = new Date("2026-11-23T01:00:00Z"); // 8 PM ET on Nov 22
+
+  it("writes stats so far for a game in progress without marking it processed", async () => {
+    const r = await liveCycle(db, liveApi, evening, () => {});
+    expect(r).toMatchObject({ live: 1, finished: 0 });
+    const [g] = await db.select().from(games).where(eq(games.id, LIVE));
+    expect(g).toMatchObject({ state: "LIVE", processedAt: null, gameDate: "2026-11-22" });
+    expect(await db.select().from(playerGameStats).where(eq(playerGameStats.gameId, LIVE))).toHaveLength(5);
+    const [c] = await db.select().from(gameClock).where(eq(gameClock.gameId, LIVE));
+    expect(c).toMatchObject({ period: 2, periodType: "REG", clock: "12:34", secondsRemaining: 754, inIntermission: false });
+  });
+
+  it("does the full pass once the game is final", async () => {
+    state = "OFF";
+    const r = await liveCycle(db, liveApi, new Date("2026-11-23T03:00:00Z"), () => {});
+    expect(r).toMatchObject({ live: 0, finished: 1 });
+    const [g] = await db.select().from(games).where(eq(games.id, LIVE));
+    expect(g?.processedAt).toBeInstanceOf(Date);
   });
 });

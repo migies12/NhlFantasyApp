@@ -3,7 +3,7 @@
 Goal: a fantasy hockey app with everything ESPN and Yahoo offer, deeper stats than they show, and rules
 each league can customize. Web first, phone app (Expo) later. Built one feature at a time.
 
-Last updated: 2026-11-28 (plan reordered: features and polish before hosting).
+Last updated: 2026-11-29 (live matchup scores).
 
 ## Built
 
@@ -26,6 +26,7 @@ Last updated: 2026-11-28 (plan reordered: features and polish before hosting).
 - Free agents, drops and rolling waivers with claims and waiver priority
 - A My team tab in every league, with a Player stats view (same stat windows, league scoring) next to the lineup
 - Projected final scores and win chances on the matchup page, scoreboard and league home, with expected points per player for the games left
+- Live matchup scores (2026-11-29): a live watcher (`pnpm ingest live`) loads stats every minute while NHL games are on; lineups show the period and clock, win chances count only the rest of a game in progress, and pages refresh themselves during games
 - Games this week planner on each team: games per night, light nights, games lost to a full lineup, projected points left vs the opponent
 - Daily lineups with per-game locks, Start Active Players, and Auto-set week (best lineup for each remaining day)
 - Head-to-head seasons: Monday-to-Sunday scoring weeks, round-robin schedule, ties, bye or league median for odd team counts
@@ -47,7 +48,7 @@ Last updated: 2026-11-28 (plan reordered: features and polish before hosting).
 | No expected goals (xG) | The one scoring stat still not loaded (`NOT_TRACKED_YET`). MoneyPuck needs permission; we can build our own model from shot location and type |
 | No public hosting | The live site runs on Mig's Mac through ngrok; it goes down when the Mac sleeps. Deliberately after the feature work (Plan, "Later") |
 | Not on GitHub | No off-machine backup; CI and the nightly ingest workflow can't run (no remote set, and the `gh` login expired) |
-| Refresh is manual | Auto-refresh exists but is off by choice, and the Mac isn't always on. Matchup scores update only after `pnpm ingest today`. Planned later with an always-on server (item 14) |
+| Live scores need the Mac on | The live watcher runs on Mig's Mac next to the live server, so live scores stop when the Mac sleeps (so does the site). Moves to an always-on server with hosting (item 14) |
 | No notifications | Nobody hears about a waiver result, a matchup result, a trade offer or their draft turn |
 | No password reset or invite emails | Someone who forgets a password needs Mig's help |
 | One format only | Points scoring, snake drafts and rolling waivers. No categories, auction drafts, FAAB or keepers yet |
@@ -70,8 +71,8 @@ Items keep their numbers so earlier references still work; done items are struck
 9. Trades: offers, accept and reject, commissioner veto and the "who wins" view are built. Still to do: counter-offers,
    a league vote, a review period and pick trades.
 25. **Done: projected and live matchup scores.** Projected points for the week on the matchup page, and a win chance that
-    updates as games are played (ESPN does this). Start simple: points per game times games left. Live updates
-    during games need item 14; until then they update when data is refreshed.
+    updates as games are played (ESPN does this). Live updates during games come from the live watcher
+    (`pnpm ingest live`, see OPERATIONS.md), which runs on the Mac next to the live server until item 14.
 26. **Box scores in league points.** Each NHL game's box score with every player's fantasy points under the league's
     own scoring (Sleeper does this). The scoring engine already computes it.
 13. Commissioner tools: undo a move, edit rosters, force a lineup, lock settings.
@@ -82,7 +83,8 @@ Items keep their numbers so earlier references still work; done items are struck
 12. Notifications (email, then push) and a league chat or message board. Include a weekly **waiver recap** posted
     to the league (item 27, as Sleeper does). Make the site installable on phones (home-screen icon and web push)
     rather than building a separate phone app (see item 17).
-14. Refresh data automatically on an always-on server, much more often during games (for example every
+14. Refresh data automatically on an always-on server, much more often during games. The live watcher
+    (`pnpm ingest live`) already does the in-game part on the Mac; this item moves it, and the nightly sync, to a server (for example every
     1 to 2 minutes while games are live, hourly otherwise, plus the nightly full sync). This needs a server
     that is always on, since Mig's Mac isn't. Hosting (item 7) or a small always-on machine comes first;
     until then refresh stays manual (`pnpm ingest today`). It also makes the live matchup page update on its own during games.

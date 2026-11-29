@@ -38,6 +38,19 @@ export interface ScheduleResponse {
   gameWeek: { date: string; games: ScheduleGame[] }[];
 }
 
+/** One game on the /score/{date} feed: like a schedule game plus where a live game stands. */
+export interface ScoreGame extends ScheduleGame {
+  gameDate?: string;
+  period?: number;
+  periodDescriptor?: { number: number; periodType: string };
+  clock?: { timeRemaining?: string; secondsRemaining?: number; running?: boolean; inIntermission?: boolean };
+}
+
+export interface ScoreResponse {
+  currentDate?: string;
+  games: ScoreGame[];
+}
+
 export interface StandingsTeam {
   teamAbbrev: LocalizedString;
   teamName: LocalizedString;

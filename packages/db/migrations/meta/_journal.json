@@ -85,6 +85,13 @@
       "when": 1795829344029,
       "tag": "0011_bright_radioactive_man",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795986769807,
+      "tag": "0012_ancient_stranger",
+      "breakpoints": true
     }
   ]
 }

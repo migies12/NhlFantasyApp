@@ -1,5 +1,6 @@
 import type { MatchupView, StandingsView } from "@nhl/league";
 import Link from "next/link";
+import { TickNumber } from "@/components/LiveScores";
 
 export type IceSide = { name: string; sub?: string | null; score: number | null; projected?: number | null; gamesLeft?: number | null };
 
@@ -28,7 +29,7 @@ export function CentreIce({ left, right, week, centreBig, centreSmall, winChance
     <div className={`side${r ? " r" : ""}`}>
       <span className="team-name">{s.name}</span>
       {s.sub && <span className="mgr">{s.sub}</span>}
-      <span className={`big${leading ? "" : " trail"}`}>{s.score == null ? "–" : s.score.toFixed(1)}</span>
+      <TickNumber value={s.score} className={`big${leading ? "" : " trail"}`} />
       {(s.projected != null || s.gamesLeft != null) && (
         <span className="proj" title="Points so far plus each player's points per game for every game left in an active slot">
           {[s.projected != null ? `Projected ${s.projected.toFixed(1)}` : null, s.gamesLeft != null ? `${s.gamesLeft} game${s.gamesLeft === 1 ? "" : "s"} left` : null].filter(Boolean).join(", ")}

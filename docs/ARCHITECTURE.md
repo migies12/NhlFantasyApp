@@ -86,7 +86,7 @@ are resized in the browser and stored in the `images` table, served from `/api/i
 | Layer | Tables | Rule |
 | --- | --- | --- |
 | Raw | `raw_api_responses`, `ingest_runs` | Append only |
-| Facts | `teams`, `players`, `games`, `events`, `shifts`, `player_game_stats`, `game_starters` | Mirror the NHL source, per game |
+| Facts | `teams`, `players`, `games`, `events`, `shifts`, `player_game_stats`, `game_starters`, `game_clock` | Mirror the NHL source, per game. During a game the live watcher rewrites its rows every minute; `processedAt` is set only by the final pass |
 | Derived | `player_game_onice`, `team_units` | Always recomputable from facts |
 | Accounts | `users`, `sessions`, `accounts`, `verifications`, `user_profiles`, `images` | Owned by Better Auth and profiles |
 | Fantasy | `leagues`, `league_members`, `fantasy_teams`, `league_scoring_versions`, `league_invites`, `league_activity`, `drafts`, `draft_picks`, `roster_entries`, `player_waivers`, `waiver_claims` | New tables only; never change fact tables |

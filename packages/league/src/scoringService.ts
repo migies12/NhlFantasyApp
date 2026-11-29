@@ -3,7 +3,7 @@
  * and finalizing weeks once every game in them is in.
  */
 import { positionMap } from "./eligibilityService";
-import { fantasyTeams, games, leagueActivity, leagueMembers, leagues, leagueWeeks, matchups, playerGameOnIce, playerGameStats, teamDayPoints } from "@nhl/db";
+import { fantasyTeams, gameClock, games, leagueActivity, leagueMembers, leagues, leagueWeeks, matchups, playerGameOnIce, playerGameStats, teamDayPoints } from "@nhl/db";
 import { fantasyPoints, type ScoringRules } from "@nhl/stats";
 import { and, asc, between, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
@@ -16,7 +16,7 @@ import { computeStandings, type FinalMatchup, type StandingRow } from "./standin
 import { lineupFor, nhlToday } from "./lineupService";
 import { scoringForDate } from "./scoring";
 import { rankedPlayerPool } from "./draftService";
-import { projectMatchup } from "./projection";
+import { projectMatchup, type PartialGame } from "./projection";
 import { scoringHistory, type AnyDb } from "./service";
 import { readSettings, type LeagueSettings, type RosterSlot } from "./settings";
 import { goalieStatLine, skaterStatLine } from "./statLines";
@@ -111,19 +111,57 @@ export async function teamDays(db: AnyDb, leagueId: string, teamIds: string[], f
 const sumDays = (m: Map<string, { points: number }> | undefined) => round2([...(m?.values() ?? [])].reduce((a, b) => a + b.points, 0));
 
 /**
- * Games still to play this week from active slots (today's unstarted games onward), per player,
- * using each day's saved lineup (or the carried-over one). Expected points come from points per game.
+ * Games still to play this week from active slots, per player, using each day's saved lineup (or the
+ * carried-over one): one entry per game with the share still to play (1 for a game not started yet,
+ * the rest of a game in progress, from the live clock).
  */
 async function remainingGames(db: AnyDb, teamId: string, w: { start: string; end: string }, settings: LeagueSettings, today: string, now: Date) {
-  const perPlayer = new Map<number, number>();
+  const perPlayer = new Map<number, number[]>();
   for (let x = today < w.start ? w.start : today; x <= w.end; x = addDaysIso(x, 1)) {
     const lu = await lineupFor(db, teamId, x, settings.roster, now, await positionMap(db));
-    for (const r of lu.rows) if (isActiveSlot(r.slot) && r.game && !r.game.started) perPlayer.set(r.playerId, (perPlayer.get(r.playerId) ?? 0) + 1);
+    for (const r of lu.rows) {
+      if (!isActiveSlot(r.slot) || !r.game || r.game.left <= 0) continue;
+      perPlayer.set(r.playerId, [...(perPlayer.get(r.playerId) ?? []), r.game.left]);
+    }
   }
   return perPlayer;
 }
 
-const expected = (left: Map<number, number>, ppg: Map<number, number>) => [...left.entries()].flatMap(([id, n]) => Array<number>(n).fill(ppg.get(id) ?? 0));
+/** Players in an active slot whose NHL game is on right now. */
+async function playingNow(db: AnyDb, teamId: string, settings: LeagueSettings, today: string, now: Date) {
+  const lu = await lineupFor(db, teamId, today, settings.roster, now, await positionMap(db));
+  return lu.rows.filter((r) => isActiveSlot(r.slot) && r.game?.started && ["LIVE", "CRIT"].includes(r.game.state)).length;
+}
+
+/** Whole games not started yet. */
+const unstarted = (shares: number[] | undefined) => (shares ?? []).filter((x) => x >= 1).length;
+const expected = (left: Map<number, number[]>, ppg: Map<number, number>): (number | PartialGame)[] =>
+  [...left.entries()].flatMap(([id, shares]) => shares.map((share) => (share >= 1 ? ppg.get(id) ?? 0 : { ppg: ppg.get(id) ?? 0, share })));
+
+/**
+ * Whether NHL games are on right now and when the live watcher last read the score feed, so pages can
+ * refresh themselves during games and say how fresh the scores are.
+ */
+export async function liveStatus(db: AnyDb, now = new Date()) {
+  const today = nhlToday(now);
+  const rows = await db
+    .select({ state: games.state, start: games.startTimeUtc, updatedAt: gameClock.updatedAt })
+    .from(games)
+    .leftJoin(gameClock, eq(gameClock.gameId, games.id))
+    .where(and(inArray(games.gameDate, [addDaysIso(today, -1), today]), inArray(games.gameType, [2, 3])));
+  const live = rows.filter((g) => ["LIVE", "CRIT"].includes(g.state)).length;
+  const later = rows.filter((g) => !["OFF", "FINAL", "PPD", "CNCL", "LIVE", "CRIT"].includes(g.state) && g.start && g.start.getTime() > now.getTime());
+  const stamps = rows.map((g) => g.updatedAt?.getTime() ?? 0).filter((t) => t > 0);
+  return {
+    /** Games on the ice now. */
+    live,
+    /** Next puck drop still to come today, if any. */
+    nextStart: later.length ? new Date(Math.min(...later.map((g) => g.start!.getTime()))).toISOString() : null,
+    /** Last time the score feed was read for these games. */
+    updatedAt: stamps.length ? new Date(Math.max(...stamps)).toISOString() : null,
+  };
+}
+export type LiveStatus = Awaited<ReturnType<typeof liveStatus>>;
 
 /** Points per game with this league's scoring, for projections. */
 async function ppgMap(db: AnyDb, leagueId: string, now: Date) {
@@ -232,7 +270,7 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
   const today = nhlToday(now);
   const wk = week ?? (await currentWeekNumber(db, leagueId, today));
   const allWeeks = await db.select().from(leagueWeeks).where(eq(leagueWeeks.leagueId, leagueId)).orderBy(asc(leagueWeeks.week));
-  if (wk === null) return { week: null, weeks: [], matchups: [], today };
+  if (wk === null) return { week: null, weeks: [], matchups: [], today, live: null };
   await weekScores(db, leagueId, wk, now);
   const teams = await teamsById(db, leagueId);
   const ms = await db.select().from(matchups).where(and(eq(matchups.leagueId, leagueId), eq(matchups.week, wk)));
@@ -243,6 +281,7 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
   const w = allWeeks.find((x) => x.week === wk)!;
   // Projections only for weeks still in play.
   const proj = new Map<string, { projected: readonly [number, number]; winChance: number }>();
+  const playing = new Map<string, number>();
   if (!w.finalizedAt && today <= w.end) {
     const [l] = await db.select().from(leagues).where(eq(leagues.id, leagueId));
     const settings = readSettings(l!.settings);
@@ -250,11 +289,13 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
     for (const m of ms) {
       if (m.finalizedAt || !m.awayTeamId) continue;
       const [a, b] = await Promise.all([remainingGames(db, m.homeTeamId, w, settings, today, now), remainingGames(db, m.awayTeamId, w, settings, today, now)]);
+      if (today >= w.start) playing.set(m.id, (await playingNow(db, m.homeTeamId, settings, today, now)) + (await playingNow(db, m.awayTeamId, settings, today, now)));
       proj.set(m.id, projectMatchup({ current: m.homePoints ?? 0, remaining: expected(a, ppg) }, { current: m.awayPoints ?? 0, remaining: expected(b, ppg) }));
     }
   }
   return {
     today,
+    live: await liveStatus(db, now),
     week: { week: w.week, start: w.start, end: w.end, kind: w.kind, final: !!w.finalizedAt },
     weeks: allWeeks.map((x) => ({ week: x.week, kind: x.kind })),
     matchups: ms.map((m) => ({
@@ -269,6 +310,8 @@ export async function getScoreboard(db: AnyDb, leagueId: string, userId: string,
       kind: m.kind,
       /** Projected finals [home, away] and the home team's win chance, while the week is in play. */
       projection: proj.get(m.id) ?? null,
+      /** Players in active slots (both teams) whose NHL game is on right now. */
+      playingNow: playing.get(m.id) ?? 0,
     })),
   };
 }
@@ -299,8 +342,8 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
     const dayPts = byDay.get(d)?.breakdown ?? [];
     const weekPts = new Map<number, number>();
     for (const v of byDay.values()) for (const b of v.breakdown as DayBreakdown[]) if (isActiveSlot(b.slot)) weekPts.set(b.playerId, round2((weekPts.get(b.playerId) ?? 0) + b.points));
-    const left = w.finalizedAt ? new Map<number, number>() : await remainingGames(db, teamId, w, settings, today, now);
-    const gamesLeft = [...left.values()].reduce((a, b) => a + b, 0);
+    const left = w.finalizedAt ? new Map<number, number[]>() : await remainingGames(db, teamId, w, settings, today, now);
+    const gamesLeft = [...left.values()].reduce((a, b) => a + unstarted(b), 0);
     const mgr = t.managerUserId ? managers.get(t.managerUserId) ?? null : null;
     return {
       id: t.id,
@@ -325,9 +368,9 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
         game: r.game,
         dayPoints: dayPts.find((b: DayBreakdown) => b.playerId === r.playerId)?.points ?? null,
         weekPoints: weekPts.get(r.playerId) ?? 0,
-        /** Games left this week in an active slot, and the points they're expected to add. */
-        gamesLeft: left.get(r.playerId) ?? 0,
-        projectedLeft: round2((left.get(r.playerId) ?? 0) * (ppg.get(r.playerId) ?? 0)),
+        /** Games not started yet this week in an active slot, and the points expected from them plus the rest of a game in progress. */
+        gamesLeft: unstarted(left.get(r.playerId)),
+        projectedLeft: round2((left.get(r.playerId) ?? []).reduce((a, b) => a + b, 0) * (ppg.get(r.playerId) ?? 0)),
         fptsPerGame: ppg.get(r.playerId) ?? 0,
       })),
     };
@@ -350,6 +393,7 @@ export async function getMatchup(db: AnyDb, leagueId: string, matchupId: string,
     projection,
     day: d,
     today,
+    live: await liveStatus(db, now),
     home,
     away,
     vsMedian: !m.awayTeamId && settings.h2h.oddTeams === "median",

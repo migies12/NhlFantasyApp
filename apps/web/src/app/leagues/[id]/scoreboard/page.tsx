@@ -1,7 +1,7 @@
 import { getScoreboard, isLeagueError } from "@nhl/league";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AutoRefresh } from "@/components/AutoRefresh";
+import { LiveNote, LiveRefresh, TickNumber } from "@/components/LiveScores";
 import { TeamLogo } from "@/components/Avatar";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
@@ -29,7 +29,7 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
   const w = sb.week;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {!w.final && <AutoRefresh seconds={60} />}
+      {!w.final && <LiveRefresh info={sb.live} />}
       <div>
         <h1 className="page-title">Scoreboard</h1>
       </div>
@@ -40,6 +40,7 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
           {w.week < sb.weeks.length ? <Link href={`?week=${w.week + 1}`} aria-label="Next week">›</Link> : <span aria-hidden>›</span>}
         </div>
         <span className="text-sm text-[var(--ink-2)]">{fmt(w.start)} – {fmt(w.end)}, {w.final ? "final" : sb.today < w.start ? "upcoming" : "in progress"}</span>
+        {!w.final && sb.today >= w.start && sb.today <= w.end && <LiveNote info={sb.live} className="text-sm text-[var(--ink-2)] sm:ml-auto" />}
       </div>
       {sb.matchups.length === 0 && <p className="text-[var(--ink-2)]">{w.kind === "playoff" ? "Playoff matchups are set from the final standings." : "No matchups."}</p>}
       <div className="grid gap-x-8 md:grid-cols-2">
@@ -53,7 +54,7 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
                 {t?.mine && <span className="badge badge-ink ml-2 align-[3px]">You</span>}
                 {won && <span className="badge badge-win ml-2 align-[3px]">W</span>}
               </span>
-              <span className={`score text-[34px] ${ahead ? "" : "text-[var(--ink-2)]"}`}>{pts == null ? "–" : pts.toFixed(1)}</span>
+              <TickNumber value={pts} className={`score text-[34px] ${ahead ? "" : "text-[var(--ink-2)]"}`} />
             </div>
           );
           const live = !m.final && sb.today >= w.start;
@@ -63,7 +64,7 @@ export default async function ScoreboardPage({ params, searchParams }: { params:
               {side(m.home, m.homePoints, hp >= ap, m.final && m.winnerTeamId === m.home?.id)}
               {side(m.away, m.awayPoints, ap >= hp, m.final && !!m.away && m.winnerTeamId === m.away.id)}
               <div className="flex items-center justify-between gap-3 pt-1 text-[13px] text-[var(--ink-2)]">
-                {m.final ? <span>{m.isTie ? "Final, tie" : "Final"}</span> : live ? <span className="live-pill !text-[13px]"><span className="live-dot" />Live</span> : <span>Starts {fmt(w.start)}</span>}
+                {m.final ? <span>{m.isTie ? "Final, tie" : "Final"}</span> : live ? (m.playingNow ? <span className="live-pill !text-[13px]" title="Players in active slots whose NHL game is on now"><span className="live-dot" />{m.playingNow} playing now</span> : <span>In progress</span>) : <span>Starts {fmt(w.start)}</span>}
                 {m.projection ? (
                   <span className="num" title="Projected final score and each team's chance to win (top team first)">
                     Projected {m.projection.projected[0].toFixed(0)}–{m.projection.projected[1].toFixed(0)}, win {Math.round(100 * m.projection.winChance)}–{100 - Math.round(100 * m.projection.winChance)}%
