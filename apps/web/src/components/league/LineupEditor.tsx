@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom";
 import { callApi } from "@/lib/client-api";
 import { gameText, isLive } from "@/lib/games";
+import { TickNumber } from "@/components/LiveScores";
 import { Jersey } from "../Jersey";
 import { DropButton } from "./LeagueMoveButtons";
 import { btnCls, FormError, primaryBtnCls } from "../ui";
@@ -189,7 +190,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
                         </Link>
                       </td>
                       <td className={`${gameCls(p.game)} max-sm:hidden`}>{gameText(p.game)}</td>
-                      <td className={`r pts ${pts === 0 ? "zero" : ""}`}>{pts == null ? <span className="zero">–</span> : pts.toFixed(1)}</td>
+                      <td className={`r pts ${pts === 0 ? "zero" : ""}`}>{pts == null ? <span className="zero">–</span> : <TickNumber value={pts} />}</td>
                       {view.editable && (
                         <td className="r">
                           {p.locked ? (

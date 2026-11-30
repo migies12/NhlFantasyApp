@@ -6,6 +6,17 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("NhlClient", () => {
+  it("with cache, asks once per URL until the cache is cleared", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => json({ games: [] }));
+    const c = new NhlClient({ fetchImpl, minIntervalMs: 0, cache: true });
+    await c.score("2026-11-29");
+    await c.score("2026-11-29");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    c.clearCache();
+    await c.score("2026-11-29");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("retries 5xx then succeeds", async () => {
     const fetchImpl = vi
       .fn()

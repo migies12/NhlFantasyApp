@@ -1,6 +1,7 @@
 import { getLeagueView, getLineup, getMatchup, getStandings, isLeagueError, weekPlanner, profilesFor, teamDays, teamRoster, teamSeasonLog } from "@nhl/league";
 import { CentreIce, iceFromMatchup } from "@/components/league/CentreIce";
 import { LineupEditor } from "@/components/league/LineupEditor";
+import { LiveNote, LiveRefresh } from "@/components/LiveScores";
 import { WeekPlanner } from "@/components/league/WeekPlanner";
 import { Avatar, TeamLogo } from "@/components/Avatar";
 import { TeamBrandingEditor } from "@/components/league/TeamBrandingEditor";
@@ -87,12 +88,14 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         {!r.canEdit && r.league.status === "active" && <Link href={`/leagues/${id}/trades?with=${teamId}`} className="btn">Propose a trade</Link>}
       </div>
 
+      {/* Today's points and scores keep moving during games (unsaved lineup moves are kept). */}
+      {ice?.live && matchup && lineup.day === lineup.today && <LiveRefresh info={matchup.live} />}
       {ice && matchup && (
         <CentreIce
           {...ice}
           href={`/leagues/${id}/matchups/${matchup.id}`}
           label={`${ice.week} matchup. Open the full matchup`}
-          foot={<Link href={`/leagues/${id}/matchups/${matchup.id}`} className="link font-semibold">Full matchup</Link>}
+          foot={<><Link href={`/leagues/${id}/matchups/${matchup.id}`} className="link font-semibold">Full matchup</Link>{ice.live && <LiveNote info={matchup.live} />}</>}
         />
       )}
 

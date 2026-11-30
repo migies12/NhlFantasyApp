@@ -59,6 +59,14 @@ cd ~/repos/nhl-stats-main
 nohup pnpm ingest live > .logs/live-watcher.log 2>&1 &
 ```
 
+To keep the sandbox's copy of the NHL tables live as well (so "Try the sandbox" leagues score real games), set
+`LIVE_ALSO_DATABASE_URLS` (comma-separated). The watcher writes each pass to those databases too, reusing the same
+NHL responses:
+
+```bash
+LIVE_ALSO_DATABASE_URLS=postgres://nhl:nhl@localhost:5432/nhl_sandbox nohup pnpm ingest live > .logs/live-watcher.log 2>&1 &
+```
+
 `pnpm ingest live --once` runs a single pass. Stop it with `pkill -f "cli.ts live"`. It writes to the `DATABASE_URL`
 in `.env` (the live `nhl` database).
 
@@ -86,7 +94,8 @@ Ask Mig first: the restart means about a minute of downtime for friends using th
 4. Build: `pnpm --filter @nhl/web build` in `nhl-stats-main`. This overwrites the `.next` folder the live server
    is using, so restart straight away.
 5. Restart `pnpm start -p 3000` and check the site through the ngrok link.
-6. If the live watcher is running, restart it too (`pkill -f "cli.ts live"`, then start it as above) so it runs the new code.
+6. If the live watcher is running, restart it too (`pkill -f "cli.ts live"`, then start it as above, with
+   `LIVE_ALSO_DATABASE_URLS` for the sandbox) so it runs the new code.
 
 ## CI
 
