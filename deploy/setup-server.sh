@@ -14,7 +14,10 @@ sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 
 if ! command -v docker >/dev/null; then
   echo "== Installing Docker"
-  curl -fsSL https://get.docker.com | sudo sh
+  # Docker's script can ask for a package that older Ubuntu releases lack (docker-model-plugin on 20.04).
+  # It sets up Docker's package source first, so fall back to installing just the parts we need.
+  curl -fsSL https://get.docker.com | sudo sh || sudo apt-get install -y \
+    docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi
 sudo usermod -aG docker "$USER"
 sudo systemctl enable --now docker
