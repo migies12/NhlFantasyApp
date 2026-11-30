@@ -19,6 +19,11 @@ export interface NhlClientOptions {
   maxRetries?: number;
   fetchImpl?: typeof fetch;
   userAgent?: string;
+  /**
+   * Keep every response in memory until `clearCache()`, so the same pass can be written to several
+   * databases (the live database and the sandbox) with one set of requests.
+   */
+  cache?: boolean;
 }
 
 export class NhlApiError extends Error {
@@ -43,20 +48,34 @@ export class NhlClient {
   private readonly maxRetries: number;
   private readonly fetchImpl: typeof fetch;
   private readonly userAgent: string;
+  private readonly cache: Map<string, Promise<string>> | null;
 
   constructor(opts: NhlClientOptions = {}) {
     this.minIntervalMs = opts.minIntervalMs ?? 250;
     this.maxRetries = opts.maxRetries ?? 3;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.userAgent = opts.userAgent ?? "nhl-stats-personal/0.1";
+    this.cache = opts.cache ? new Map() : null;
+  }
+
+  /** Forget cached responses (with `cache: true`); call at the start of each pass. */
+  clearCache() {
+    this.cache?.clear();
   }
 
   async get<T>(url: string): Promise<T> {
-    return (await (await this.request(url)).json()) as T;
+    return JSON.parse(await this.getText(url)) as T;
   }
 
   async getText(url: string): Promise<string> {
-    return (await this.request(url)).text();
+    if (!this.cache) return (await this.request(url)).text();
+    let hit = this.cache.get(url);
+    if (!hit) {
+      hit = this.request(url).then((r) => r.text());
+      hit.catch(() => this.cache?.delete(url));
+      this.cache.set(url, hit);
+    }
+    return hit;
   }
 
   private async request(url: string): Promise<Response> {

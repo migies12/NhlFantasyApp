@@ -55,29 +55,41 @@ async function main() {
       break;
     case "live": {
       const stamp = () => new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
-      let lastCatchUp = 0;
+      // The sandbox keeps its own copy of the NHL tables; LIVE_ALSO_DATABASE_URLS keeps those copies live too,
+      // reusing this pass's responses (no extra NHL requests for live games).
+      const extra = (process.env.LIVE_ALSO_DATABASE_URLS ?? "").split(",").map((u) => u.trim()).filter(Boolean);
+      const cached = new NhlClient({ cache: true });
+      const targets = [
+        { name: "", db, lastCatchUp: 0 },
+        ...extra.map((u) => ({ name: ` [${u.split("/").pop()}]`, db: createDb(u), lastCatchUp: 0 })),
+      ];
       for (;;) {
         let wait = 60_000;
-        try {
-          // Missed finals and schedule changes first (on start, then every 30 minutes).
-          if (Date.now() - lastCatchUp >= CATCH_UP_EVERY_MS) {
-            const c = await catchUpGames(db, api, easternDate(new Date()));
-            lastCatchUp = Date.now();
-            if (c.ok || c.failed) console.log(`${stamp()} ET: catch-up processed ${c.ok} finished games${c.failed ? `, ${c.failed} failed` : ""}`);
+        cached.clearCache();
+        for (const [i, t] of targets.entries()) {
+          try {
+            // Missed finals and schedule changes first (on start, then every 30 minutes).
+            if (Date.now() - t.lastCatchUp >= CATCH_UP_EVERY_MS) {
+              const c = await catchUpGames(t.db, cached, easternDate(new Date()), () => {});
+              t.lastCatchUp = Date.now();
+              if (c.ok || c.failed) console.log(`${stamp()} ET${t.name}: catch-up processed ${c.ok} finished games${c.failed ? `, ${c.failed} failed` : ""}`);
+            }
+            const r = await liveCycle(t.db, cached, new Date(), () => {});
+            const now = new Date();
+            const anyInPlay = r.games.some((g) => isInPlay(g, now));
+            // Standings, rosters, units and season totals once nothing is on the ice.
+            if (dailyRefreshDue(await lastDailyRefresh(t.db), now, anyInPlay, DAILY_EVERY_HOURS)) {
+              const d = await dailyRefresh(t.db, cached, now, () => {});
+              console.log(`${stamp()} ET${t.name}: full refresh done (standings, rosters, ${d.units} unit spots, ${d.totals} season-total lines)`);
+            }
+            if (i === 0) {
+              wait = nextPollDelay(r.games, new Date());
+              const on = r.games.filter((g) => g.state === "LIVE" || g.state === "CRIT").length;
+              console.log(`${stamp()} ET: ${r.games.length} games today, ${on} on now, ${r.live} updated, ${r.finished} finished${r.failed ? `, ${r.failed} failed` : ""}${targets.length > 1 ? ` (also ${targets.length - 1} mirror)` : ""}; next check in ${Math.round(wait / 60_000)} min`);
+            }
+          } catch (e) {
+            console.error(`${stamp()} ET${t.name}: live check failed: ${String((e as { cause?: unknown })?.cause ?? e).slice(0, 300)}`);
           }
-          const r = await liveCycle(db, api, new Date());
-          const now = new Date();
-          const anyInPlay = r.games.some((g) => isInPlay(g, now));
-          // Standings, rosters, units and season totals once nothing is on the ice.
-          if (dailyRefreshDue(await lastDailyRefresh(db), now, anyInPlay, DAILY_EVERY_HOURS)) {
-            const d = await dailyRefresh(db, api, now, () => {});
-            console.log(`${stamp()} ET: full refresh done (standings, rosters, ${d.units} unit spots, ${d.totals} season-total lines)`);
-          }
-          wait = nextPollDelay(r.games, new Date());
-          const on = r.games.filter((g) => g.state === "LIVE" || g.state === "CRIT").length;
-          console.log(`${stamp()} ET: ${r.games.length} games today, ${on} on now, ${r.live} updated, ${r.finished} finished${r.failed ? `, ${r.failed} failed` : ""}; next check in ${Math.round(wait / 60_000)} min`);
-        } catch (e) {
-          console.error(`${stamp()} ET: live check failed: ${String(e)}`);
         }
         if (arg === "--once") break;
         await new Promise((r) => setTimeout(r, wait));
