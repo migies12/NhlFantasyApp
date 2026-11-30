@@ -357,17 +357,20 @@ tr.moving td { background: var(--boards); }
 }
 .pts-btn:hover { background: var(--boards); text-decoration-color: currentColor; }
 .pts-btn[aria-expanded="true"] { background: var(--ink); color: var(--ice); text-decoration: none; }
-.pts-pop {
+/* Popup frame shared by player-row popups (components/Popup.tsx): points breakdown, player news. */
+.popup {
   position: absolute; z-index: 50; width: 300px; background: var(--ice); border: 1px solid var(--line);
   border-radius: 10px; box-shadow: var(--float-shadow); padding: 10px 12px 10px; color: var(--ink);
 }
-.pts-pop .hd { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-.pts-pop .hd > div { flex: 1; }
-.pts-pop .hd b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.1; }
-.pts-pop .hd small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
-.pts-pop .hd small.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: 1px; }
-.pts-pop .x { flex: none; width: 40px; height: 40px; margin: -6px -6px 0 0; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 24px; line-height: 1; cursor: pointer; }
-.pts-pop .x:hover { background: var(--boards); color: var(--ink); }
+.popup .hd { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.popup .hd > div { flex: 1; }
+.popup .hd b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.1; }
+.popup .hd small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.popup .hd small.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: 1px; }
+.popup .x { flex: none; width: 40px; height: 40px; margin: -6px -6px 0 0; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 24px; line-height: 1; cursor: pointer; }
+.popup .x:hover { background: var(--boards); color: var(--ink); }
+.popup .note { margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+.popup .none { padding: 6px 0 8px; color: var(--ink-2); font-size: 14px; }
 .pts-pop table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pts-pop th, .pts-pop td { padding: 5px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
 .pts-pop th { font-weight: 700; width: 56px; }
@@ -377,11 +380,27 @@ tr.moving td { background: var(--boards); }
 .pts-pop td.neg { color: var(--ink-2); }
 .pts-pop .tot { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 6px; font-weight: 600; }
 .pts-pop .tot b { font-family: var(--font-display); font-weight: 900; font-size: 28px; line-height: 1; }
-.pts-pop .note { margin-top: 6px; font-size: 12px; color: var(--ink-3); }
-.pts-pop .none { padding: 6px 0 8px; color: var(--ink-2); font-size: 14px; }
+
+/* Player news: the icon beside a player's name (red dot = news this user hasn't opened) and its popup. */
+.news-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+  margin: -6px -2px -6px 4px; vertical-align: middle; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer;
+}
+.news-btn svg { width: 17px; height: 17px; }
+.news-btn:hover { background: var(--boards); color: var(--ink); }
+.news-btn[aria-expanded="true"] { background: var(--ink); color: var(--ice); }
+.news-btn .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--ice); }
+.news-pop .list { max-height: min(60vh, 440px); overflow-y: auto; margin: 0 -12px; padding: 0 12px; }
+.news-pop article { padding: 8px 0 10px; border-top: 1px solid var(--line); }
+.news-pop article:first-child { border-top: 0; padding-top: 2px; }
+.news-pop time { display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.news-pop time.new::after { content: "New"; margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--ink); background: var(--boards); border-radius: 3px; padding: 1px 5px; }
+.news-pop h3 { font-size: 14.5px; font-weight: 700; line-height: 1.35; margin-top: 2px; }
+.news-pop p.story { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin-top: 4px; }
 @media (max-width: 640px) {
-  .pts-pop { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; border-radius: 14px; padding: 14px 16px; }
+  .popup { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto !important; border-radius: 14px; padding: 14px 16px; }
   .pts-pop th, .pts-pop td { padding: 8px 0; }
+  .news-pop .list { max-height: 62vh; margin: 0 -16px; padding: 0 16px; }
 }
 
 /* Player card (player page hero): the card front. */
@@ -414,7 +433,7 @@ tr.moving td { background: var(--boards); }
 @media (prefers-reduced-motion: no-preference) {
   .page-enter { animation: page-enter 200ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
   .league-context { animation: fade-in 200ms ease-out both; }
-  [role="alert"], .pop-in, .move-pop, .pts-pop { animation: pop-in 140ms ease-out both; }
+  [role="alert"], .pop-in, .move-pop, .popup { animation: pop-in 140ms ease-out both; }
   .centre-ice .big { animation: lamp 0.9s ease-out both; }
 
   .btn, .tab, .ctl, .move-btn { transition: background-color 140ms, border-color 140ms, color 140ms, box-shadow 140ms, transform 90ms ease-out; }

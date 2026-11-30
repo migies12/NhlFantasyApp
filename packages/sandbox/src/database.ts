@@ -22,6 +22,8 @@ export const STATS_TABLES = [
   "game_starters",
   "ingest_runs",
   "player_season_totals",
+  "player_injuries",
+  "player_news",
 ] as const;
 
 const MIGRATIONS = fileURLToPath(new URL("../../db/migrations", import.meta.url));

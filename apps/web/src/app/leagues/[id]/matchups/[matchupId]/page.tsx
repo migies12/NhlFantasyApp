@@ -9,6 +9,7 @@ import { gameText, isLive } from "@/lib/games";
 import { requireDb } from "@/lib/leagues";
 import { requireUser } from "@/lib/session";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ function Lineup({ side, leagueId, day }: { side: Side; leagueId: string; day: st
                   <Link href={`/players/${p.playerId}`} className="player-cell">
                     <Jersey number={p.sweaterNumber} team={p.nhlTeam} small />
                     <span className="min-w-0">
-                      <span className="player-name-sm">{p.name}<InjuryTag playerId={p.playerId} /></span>
+                      <span className="player-name-sm">{p.name}<InjuryTag playerId={p.playerId} /><NewsButton playerId={p.playerId} name={p.name} /></span>
                       <span className={`player-meta game !text-[13px] ${p.game ? (isLive(p.game) ? "live" : "") : "none"}`}>{gameText(p.game)}</span>
                     </span>
                   </Link>

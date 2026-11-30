@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { PlayerHeadshot, POSITION_OPTIONS, TeamLogo } from "./Badges";
 import { GameCell, type PlayingMap } from "./SkaterExplorer";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 export interface GoalieRow {
   playerId: number;
@@ -147,11 +148,14 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
                       <span className="font-semibold">{r.name}</span>
                     </span>
                   ) : (
-                    <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
-                      <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
-                      <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
-                      <InjuryTag playerId={r.playerId} className="!ml-0" />
-                    </Link>
+                    <span className="flex items-center gap-3">
+                      <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
+                        <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
+                        <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                        <InjuryTag playerId={r.playerId} className="!ml-0" />
+                      </Link>
+                      <NewsButton playerId={r.playerId} name={r.name} className="!m-0 -ml-1.5" />
+                    </span>
                   )}
                 </td>
                 <td className="whitespace-nowrap">{r.team ? <Link href={`/teams/${r.team}`} className="inline-flex items-center gap-1.5 hover:underline"><TeamLogo src={r.teamLogo} size={28} />{r.team}</Link> : "–"}</td>

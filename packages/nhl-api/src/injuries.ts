@@ -58,7 +58,7 @@ export interface InjuryReport {
 }
 
 /** ESPN uses a few short abbreviations where the NHL uses three letters. */
-const ESPN_TEAM: Record<string, string> = { LA: "LAK", NJ: "NJD", SJ: "SJS", TB: "TBL", NAS: "NSH", WAS: "WSH", UTAH: "UTA" };
+export const ESPN_TEAM: Record<string, string> = { LA: "LAK", NJ: "NJD", SJ: "SJS", TB: "TBL", NAS: "NSH", WAS: "WSH", UTAH: "UTA" };
 const ESPN_POS: Record<string, string> = { C: "C", LW: "L", RW: "R", W: "R", F: "C", D: "D", G: "G" };
 
 /** Our status from ESPN's fields; null when the entry isn't a missed-games status. */
@@ -152,7 +152,7 @@ export interface PlayerForMatch {
  * has it, then last name + team + position (catches "Alex" vs "Alexander"). Returns the matches and the
  * reports nobody matched (logged by the job so a new nickname can be spotted).
  */
-export function matchInjuries(reports: InjuryReport[], list: PlayerForMatch[]) {
+export function matchInjuries<R extends Pick<InjuryReport, "name" | "lastName" | "team" | "position">>(reports: R[], list: PlayerForMatch[]) {
   const byName = new Map<string, PlayerForMatch[]>();
   const byLast = new Map<string, PlayerForMatch[]>();
   for (const p of list) {
@@ -161,8 +161,8 @@ export function matchInjuries(reports: InjuryReport[], list: PlayerForMatch[]) {
     const last = nameKey(p.lastName);
     byLast.set(last, [...(byLast.get(last) ?? []), p]);
   }
-  const matched: { playerId: number; report: InjuryReport }[] = [];
-  const unmatched: InjuryReport[] = [];
+  const matched: { playerId: number; report: R }[] = [];
+  const unmatched: R[] = [];
   const used = new Set<number>();
   for (const r of reports) {
     const same = byName.get(nameKey(r.name)) ?? [];

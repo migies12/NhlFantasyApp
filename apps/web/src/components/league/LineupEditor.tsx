@@ -13,6 +13,7 @@ import { Jersey } from "../Jersey";
 import { DropButton } from "./LeagueMoveButtons";
 import { btnCls, FormError, primaryBtnCls } from "../ui";
 import { InjuryTag, useInjuries } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 const ORDER: RosterSlot[] = ["C", "LW", "RW", "D", "UTIL", "G", "BN", "IR"];
 const SLOT_LABEL: Record<RosterSlot, string> = { C: "C", LW: "LW", RW: "RW", D: "D", UTIL: "UTIL", G: "G", BN: "BN", IR: "IR" };
@@ -199,7 +200,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
                         <Link href={`/players/${p.playerId}`} className="player-cell">
                           <Jersey number={p.sweaterNumber} team={p.nhlTeam} />
                           <span className="min-w-0">
-                            <span className="player-name">{p.name}<InjuryTag playerId={p.playerId} /></span>
+                            <span className="player-name">{p.name}<InjuryTag playerId={p.playerId} /><NewsButton playerId={p.playerId} name={p.name} /></span>
                             <span className="player-meta">
                               {positionLabel(p.position)}, {p.nhlTeam ?? "no team"}
                               <span className={`sm:hidden ${gameCls(p.game)} block !text-[13px]`}>{gameText(p.game)}</span>

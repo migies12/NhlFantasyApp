@@ -137,6 +137,14 @@ and a hairline, then tabs and the season-by-season table. The current season row
 columns, headshots, team logos and unit tags. The league tab adds league scoring, an availability filter and a
 Status column pinned to the right edge with Add or Claim (`components/league/LeaguePlayers.tsx`).
 
+**Player news icon and popup.** A small folded-newspaper icon (inline SVG, `--ink-3`, `.news-btn`) sits right
+after a player's name and injury tag, only when he has news in the last 30 days. An 8px red dot on its corner means
+news you haven't opened: the one use of red as a "something new" marker, asked for by Mig (2026-11-29). It opens a
+popup in the shared frame (`AnchoredPopup` in `components/Popup.tsx`, same as the points breakdown): name, "Player
+news", then each item with its age ("3h ago", a small "New" chip on unread ones), the headline in bold and the note in
+`--ink-2`, and the source credit at the bottom. Opening it clears the dot for that user. Any new popup off a player row
+uses `AnchoredPopup`.
+
 **Tags.** Small 12px 700 Archivo on a 18% wash of their colour: day to day uses `--gold`,
 injured/out uses `--red`, waivers uses `--ink-2` on `--boards`.
 

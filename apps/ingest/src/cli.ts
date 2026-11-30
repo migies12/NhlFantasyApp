@@ -1,7 +1,7 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
 import { CATCH_UP_EVERY_MS, INJURIES_EVERY_MS, dailyRefreshDue, easternDate, isInPlay, nextPollDelay } from "./live";
-import { addDays, backfillScoringPlays, catchUpGames, dailyRefresh, DAILY_EVERY_HOURS, lastDailyRefresh, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals, syncInjuries } from "./jobs";
+import { addDays, backfillScoringPlays, catchUpGames, dailyRefresh, DAILY_EVERY_HOURS, lastDailyRefresh, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals, syncInjuries, syncNews } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -14,9 +14,10 @@ const HELP = `Usage:
                                     every minute while games are on, then sleeps until the next puck drop.
                                     Also catches up missed finals (every 30 min) and, with no game on, refreshes
                                     standings, rosters, units and season totals (every 12 h). Injury
-                                    report every 15 minutes.
+                                    report and player news every 15 minutes.
                                     Leave it running next to the live server (see docs/OPERATIONS.md)
   pnpm ingest injuries              Replace the injury report (IR, out, day to day, suspended) from ESPN
+  pnpm ingest news [days]           Add new player news (RotoWire notes via ESPN); fills the last 7 days by default
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
   pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
   pnpm ingest totals [from] [to]    Season totals for every player from the NHL stats API, for past seasons
@@ -41,6 +42,7 @@ async function main() {
         await syncStandings(db, api);
         await syncRosters(db, api);
         await syncInjuries(db, api).catch((e) => console.error(`injuries failed: ${String(e)}`));
+        await syncNews(db, api).catch((e) => console.error(`news failed: ${String(e)}`));
         const res = await processPendingGames(db, api);
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
@@ -51,6 +53,7 @@ async function main() {
       await recordRun(db, "today", async () => {
         const scheduled = await syncSchedule(db, api, addDays(today, -1), today);
         await syncInjuries(db, api).catch((e) => console.error(`injuries failed: ${String(e)}`));
+        await syncNews(db, api).catch((e) => console.error(`news failed: ${String(e)}`));
         const res = await processPendingGames(db, api);
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
@@ -86,6 +89,12 @@ async function main() {
                 return null;
               });
               if (inj && i === 0) console.log(`${stamp()} ET: injury report: ${inj.matched} players${inj.unmatched.length ? `, not matched: ${inj.unmatched.join(", ")}` : ""}`);
+              // Player news on the same beat (usually one ESPN request: it stops at the first item it already has).
+              const news = await recordRun(t.db, "watcher:news", () => syncNews(t.db, cached, { log: () => {} })).catch((e) => {
+                console.error(`${stamp()} ET${t.name}: player news failed: ${String(e).slice(0, 300)}`);
+                return null;
+              });
+              if (news && i === 0 && news.added) console.log(`${stamp()} ET: player news: ${news.added} new${news.unmatched.length ? `, not matched: ${news.unmatched.join(", ")}` : ""}`);
             }
             const r = await liveCycle(t.db, cached, new Date(), () => {});
             const now = new Date();
@@ -151,6 +160,12 @@ async function main() {
         return rows;
       });
       console.log(`${n} player-season lines loaded`);
+      break;
+    }
+    case "news": {
+      const days = Number(arg ?? 7);
+      const r = await recordRun(db, "news", () => syncNews(db, api, { days: Number.isFinite(days) && days > 0 ? days : 7 }));
+      console.log(`${r.read} items read, ${r.added} new${r.unmatched.length ? `, not matched: ${r.unmatched.join(", ")}` : ""}`);
       break;
     }
     case "injuries": {
