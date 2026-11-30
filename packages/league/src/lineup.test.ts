@@ -155,3 +155,44 @@ describe("optimizeDay", () => {
     expect(next.find((a) => a.playerId === 6)!.slot).toBe("C");
   });
 });
+
+describe("IR slot: injured reserve or out only", () => {
+  const s: RosterSlots = { C: 1, LW: 1, RW: 0, D: 1, UTIL: 1, G: 1, BN: 1, IR: 1 };
+  const team = [
+    { playerId: 1, position: "C" },
+    { playerId: 2, position: "C" },
+    { playerId: 3, position: "L" },
+    { playerId: 4, position: "D" },
+    { playerId: 5, position: "G" },
+    { playerId: 6, position: "C" },
+  ];
+  const base: Assignment[] = [
+    { playerId: 1, slot: "C" }, { playerId: 2, slot: "UTIL" }, { playerId: 3, slot: "LW" },
+    { playerId: 4, slot: "D" }, { playerId: 5, slot: "G" }, { playerId: 6, slot: "BN" },
+  ];
+  const onIr = (ids: number[]) => (id: number) => ids.includes(id);
+
+  it("rejects putting a healthy player on IR and accepts an injured one", () => {
+    const toIr = base.map((a) => (a.playerId === 6 ? { ...a, slot: "IR" as const } : a));
+    expect(() => validateLineup(team, toIr, s, onIr([]), base)).toThrow(/injured reserve or out/);
+    expect(() => validateLineup(team, toIr, s, onIr([6]), base)).not.toThrow();
+  });
+
+  it("lets a player already on IR stay after he gets healthy", () => {
+    const ir = base.map((a) => (a.playerId === 6 ? { ...a, slot: "IR" as const } : a));
+    expect(() => validateLineup(team, ir, s, onIr([]), ir)).not.toThrow();
+  });
+
+  it("never parks a new healthy player on IR", () => {
+    const full: RosterSlots = { ...s, BN: 0 };
+    const placed = resolveLineup(team, base.slice(0, 5), full, onIr([]));
+    expect(placed.find((a) => a.playerId === 6)?.slot).toBe("BN"); // over the limit, flagged by validateLineup
+    expect(resolveLineup(team, base.slice(0, 5), full, onIr([6])).find((a) => a.playerId === 6)?.slot).toBe("IR");
+  });
+
+  it("auto lineup brings a healthy player off IR when there's room, keeps an injured one there", () => {
+    const ir = base.map((a) => (a.playerId === 6 ? { ...a, slot: "IR" as const } : a));
+    expect(optimizeDay(team, ir, s, new Set(), new Set(), () => 0, onIr([])).find((a) => a.playerId === 6)?.slot).toBe("BN");
+    expect(optimizeDay(team, ir, s, new Set(), new Set(), () => 0, onIr([6])).find((a) => a.playerId === 6)?.slot).toBe("IR");
+  });
+});

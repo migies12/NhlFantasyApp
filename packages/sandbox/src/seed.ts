@@ -206,10 +206,10 @@ async function fillLineups(db: AnyDb, leagueId: string, from: string, now: Date,
   const elig = await positionMap(db);
   for (const team of teams) {
     for (let d = from; d < today; d = addDaysIso(d, 1)) {
-      const { roster, assignments, rows } = await lineupFor(db, team.id, d, slots, now, elig);
+      const { roster, assignments, rows, irOk } = await lineupFor(db, team.id, d, slots, now, elig);
       if (roster.length === 0) continue;
       const plays = new Set(rows.filter((r) => r.game).map((r) => r.playerId));
-      const next = optimizeDay(roster as LineupPlayer[], assignments, slots, plays, new Set(), (id) => ppg.get(id) ?? 0);
+      const next = optimizeDay(roster as LineupPlayer[], assignments, slots, plays, new Set(), (id) => ppg.get(id) ?? 0, irOk);
       await db.delete(lineupEntries).where(and(eq(lineupEntries.teamId, team.id), eq(lineupEntries.day, d)));
       await db.insert(lineupEntries).values(next.map((a) => ({ leagueId, teamId: team.id, day: d, playerId: a.playerId, slot: a.slot })));
     }

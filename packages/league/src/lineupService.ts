@@ -1,11 +1,12 @@
 /** Daily lineup use cases. Locks are checked here, on the server, for every save. */
-import { fantasyTeams, gameClock, games, leagueMembers, leagues, leagueWeeks, lineupEntries, matchups, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
+import { fantasyTeams, gameClock, games, leagueMembers, leagues, leagueWeeks, lineupEntries, matchups, playerInjuries, players, rosterEntries, teams as nhlTeams } from "@nhl/db";
 import { rankedPlayerPool } from "./draftService";
 import { positionMap } from "./eligibilityService";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
 import { clockLabel, shareLeft } from "./liveGame";
 import { assertLocksKept, isActiveSlot, optimizeDay, resolveLineup, startActive, validateLineup, type Assignment, type LineupPlayer } from "./lineup";
+import { irSlotEligible } from "./injuries";
 import { planWeek } from "./planner";
 import { addDaysIso, mondayOf } from "./schedule";
 import { readSettings, type RosterSlot } from "./settings";
@@ -124,15 +125,22 @@ async function teamContext(db: Q, teamId: string, userId: string) {
 /** @param elig fantasy eligibility from positionMap (read outside any transaction) */
 export async function lineupFor(db: Q, teamId: string, day: string, slots: ReturnType<typeof readSettings>["roster"], now: Date, elig: Map<number, string>) {
   const roster = (await rosterOn(db, teamId, day)).map((p) => (elig.has(p.playerId) ? { ...p, position: elig.get(p.playerId)! } : p));
-  const assignments = resolveLineup(roster as LineupPlayer[], await savedLineup(db, teamId, day), slots);
+  // IR slot rule: from today on, only players the injury report lists as IR or out (past days keep what was set).
+  const reports = roster.length
+    ? await db.select({ playerId: playerInjuries.playerId, status: playerInjuries.status }).from(playerInjuries).where(inArray(playerInjuries.playerId, roster.map((p) => p.playerId)))
+    : [];
+  const irEligible = new Set(reports.filter((r) => irSlotEligible(r.status)).map((r) => r.playerId));
+  const enforceIr = day >= nhlToday(now);
+  const irOk = (id: number) => !enforceIr || irEligible.has(id);
+  const assignments = resolveLineup(roster as LineupPlayer[], await savedLineup(db, teamId, day), slots, irOk);
   const gameByTeam = await gamesOn(db, day, now);
   const today = nhlToday(now);
   const rows = roster.map((p) => {
     const game = p.nhlTeamId ? gameByTeam.get(p.nhlTeamId) ?? null : null;
     const locked = day < today || (day === today && !!game?.started);
-    return { ...p, slot: assignments.find((a) => a.playerId === p.playerId)!.slot, game, locked };
+    return { ...p, slot: assignments.find((a) => a.playerId === p.playerId)!.slot, game, locked, irEligible: irOk(p.playerId) };
   });
-  return { roster, assignments, rows };
+  return { roster, assignments, rows, irOk };
 }
 
 export async function getLineup(db: AnyDb, teamId: string, userId: string, day?: string, now = new Date()) {
@@ -163,8 +171,8 @@ export async function saveLineup(db: AnyDb, teamId: string, userId: string, day:
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < nhlToday(now)) throw new LeagueError("invalid_input", "Past days are locked.");
   const elig = await positionMap(db);
   await db.transaction(async (tx) => {
-    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
-    validateLineup(roster as LineupPlayer[], next, league.settings.roster);
+    const { roster, assignments, rows, irOk } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
+    validateLineup(roster as LineupPlayer[], next, league.settings.roster, irOk, assignments);
     assertLocksKept(assignments, next, new Set(rows.filter((r) => r.locked).map((r) => r.playerId)));
     await writeDay(tx, league.id, teamId, day, next);
   });
@@ -178,11 +186,11 @@ export async function startActivePlayers(db: AnyDb, teamId: string, userId: stri
   const ppg = new Map((await rankedPlayerPool(db, league.id, now)).map((p) => [p.playerId, p.fptsPerGame]));
   const elig = await positionMap(db);
   return db.transaction(async (tx) => {
-    const { roster, assignments, rows } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
+    const { roster, assignments, rows, irOk } = await lineupFor(tx, teamId, day, league.settings.roster, now, elig);
     const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
     const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
     const next = startActive(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0);
-    validateLineup(roster as LineupPlayer[], next, league.settings.roster);
+    validateLineup(roster as LineupPlayer[], next, league.settings.roster, irOk, assignments);
     await writeDay(tx, league.id, teamId, day, next);
     return next;
   });
@@ -209,11 +217,11 @@ export async function autoSetWeek(db: AnyDb, teamId: string, userId: string, day
   const elig = await positionMap(db);
   await db.transaction(async (tx) => {
     for (let d = from; d <= to; d = addDaysIso(d, 1)) {
-      const { roster, assignments, rows } = await lineupFor(tx, teamId, d, league.settings.roster, now, elig);
+      const { roster, assignments, rows, irOk } = await lineupFor(tx, teamId, d, league.settings.roster, now, elig);
       const plays = new Set(rows.filter((r) => r.game && !r.game.started).map((r) => r.playerId));
       const locked = new Set(rows.filter((r) => r.locked).map((r) => r.playerId));
-      const next = optimizeDay(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0);
-      validateLineup(roster as LineupPlayer[], next, league.settings.roster);
+      const next = optimizeDay(roster as LineupPlayer[], assignments, league.settings.roster, plays, locked, (id) => ppg.get(id) ?? 0, irOk);
+      validateLineup(roster as LineupPlayer[], next, league.settings.roster, irOk, assignments);
       await writeDay(tx, league.id, teamId, d, next);
       days.push(d);
     }

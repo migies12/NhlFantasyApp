@@ -42,3 +42,7 @@ export function injurySummary(i: { status: string; injury: string | null; return
   const back = i.returnDate && (!today || i.returnDate >= today) ? ` Expected back ${shortDate(i.returnDate)}.` : "";
   return what + back;
 }
+
+/** Statuses that may use a fantasy IR slot: injured reserve (any kind) and out. Day to day and suspended may not. */
+export const IR_SLOT_STATUSES = ["IR", "IR-LT", "IR-NR", "OUT"];
+export const irSlotEligible = (status: string | null | undefined) => !!status && IR_SLOT_STATUSES.includes(status);

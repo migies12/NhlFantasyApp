@@ -62,20 +62,29 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
     return out;
   }, [view, slots]);
 
+  /**
+   * Whether a player may go in a slot: his positions, and for IR, the injury report (IR or out only).
+   * Someone who was on IR when the page loaded may go back there (he can stay until moved; the server agrees).
+   */
+  const fits = useCallback(
+    (q: Row, s: RosterSlot) => eligibleSlots(q.position).includes(s) && (s !== "IR" || q.irEligible || q.slot === "IR"),
+    [],
+  );
+
   /** Legal moves for a player: open slots he fits, and swaps where the other player fits his slot. */
   const optionsFor = useCallback(
     (p: Row): Option[] => {
       const from = slots[p.playerId]!;
       const out: Option[] = [];
       for (const s of ORDER) {
-        if (s === from || !view.slots[s] || !eligibleSlots(p.position).includes(s)) continue;
+        if (s === from || !view.slots[s] || !fits(p, s)) continue;
         const there = view.players.filter((q) => slots[q.playerId] === s);
-        for (const q of there) if (!q.locked && eligibleSlots(q.position).includes(from)) out.push({ slot: s, with: q });
+        for (const q of there) if (!q.locked && fits(q, from)) out.push({ slot: s, with: q });
         if (there.length < view.slots[s]) out.push({ slot: s, with: null });
       }
       return out;
     },
-    [slots, view],
+    [slots, view, fits],
   );
 
   const openRef = useRef<number | null>(null);
@@ -137,6 +146,9 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
     ? view.players.filter((p) => slots[p.playerId] !== "BN" && slots[p.playerId] !== "IR" && injuries[p.playerId] && isOut(injuries[p.playerId]!.status))
     : [];
 
+  // Healthy (or day-to-day/suspended) players still on IR: they can stay, but nobody else can join them there.
+  const healthyOnIr = view.editable ? view.players.filter((p) => slots[p.playerId] === "IR" && !p.irEligible) : [];
+
   const openRow = open != null ? view.players.find((p) => p.playerId === open) ?? null : null;
   const cols = 4 + (view.editable ? 1 : 0) + (canDrop ? 1 : 0);
   let group = "";
@@ -162,6 +174,12 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
       </div>
       {msg && <p className="text-sm text-[var(--ink-2)]" role="status">{msg}</p>}
       <FormError error={error} />
+      {healthyOnIr.length > 0 && (
+        <p className="notice notice-warn">
+          <b className="font-semibold">{healthyOnIr.map((p) => p.name).join(" and ")}</b>{" "}
+          {healthyOnIr.length === 1 ? "is" : "are"} on IR but no longer listed as injured reserve or out. Move {healthyOnIr.length === 1 ? "him" : "them"} off IR to play; once moved off, only an IR or out player can take the spot.
+        </p>
+      )}
       {hurtStarters.length > 0 && (
         <p className="notice notice-warn">
           <b className="font-semibold">
@@ -243,12 +261,13 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
           </tbody>
         </table>
       </div>
-      {view.editable && <p className="text-[13px] text-[var(--ink-3)]">Players lock when their game starts. Only C, LW, RW, D, UTIL and G score; the bench and IR don&apos;t.</p>}
+      {view.editable && <p className="text-[13px] text-[var(--ink-3)]">Players lock when their game starts. Only C, LW, RW, D, UTIL and G score; the bench and IR don&apos;t. IR takes only players listed as injured reserve or out.</p>}
       {openRow && (
         <MovePopup
           player={openRow}
           from={slots[openRow.playerId]!}
           options={optionsFor(openRow)}
+          irNote={!!view.slots.IR && slots[openRow.playerId] !== "IR" && !openRow.irEligible}
           anchor={buttons.current.get(openRow.playerId) ?? null}
           onPick={(o) => pick(openRow, o)}
           onClose={close}
@@ -259,7 +278,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
 }
 
 /** The Move popup: anchored under the button on wide screens, a bottom sheet over a scrim under 640px. */
-function MovePopup({ player, from, options, anchor, onPick, onClose }: { player: Row; from: RosterSlot; options: Option[]; anchor: HTMLButtonElement | null; onPick: (o: Option) => void; onClose: (returnFocus: boolean) => void }) {
+function MovePopup({ player, from, options, irNote, anchor, onPick, onClose }: { player: Row; from: RosterSlot; options: Option[]; irNote: boolean; anchor: HTMLButtonElement | null; onPick: (o: Option) => void; onClose: (returnFocus: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -325,6 +344,7 @@ function MovePopup({ player, from, options, anchor, onPick, onClose }: { player:
         ) : (
           <p className="none">No open slot fits a {positionLabel(player.position)}, and nobody he could swap with can play {SLOT_NAME[from]}.</p>
         )}
+        {irNote && <p className="none">IR is only for players listed as injured reserve or out.</p>}
       </div>
     </>,
     document.body,
