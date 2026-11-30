@@ -1,7 +1,9 @@
 import {
   clockToSeconds,
   fetchInjuries,
+  fetchNews,
   fetchSeasonTotals,
+  type InjuryReport,
   matchInjuries,
   seasonForDate,
   type BoxscoreGoalie,
@@ -11,9 +13,9 @@ import {
   type PlayByPlayResponse,
   type ScheduleGame,
 } from "@nhl/api";
-import { events, gameClock, playerInjuries, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
+import { events, gameClock, playerInjuries, playerNews, NEWS_DAYS, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
 import { assignUnits, normalizePlayByPlay, onIceShotCounts, scoringPlayStats, specialTeamsUsage, toiByStrength, type GameEvent, type Shift } from "@nhl/stats";
-import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { easternDate, isInPlay, LIVE_STATES } from "./live";
 
@@ -620,6 +622,38 @@ export async function syncSeasonTotals(db: AnyDb, api: NhlClient, season: number
 }
 
 /**
+ * A player we've never stored (long-term IR players aren't on "current" rosters and haven't played): find him
+ * with the NHL's player search, then store his bio so later syncs match him directly. Null when nobody fits.
+ */
+async function findAndStorePlayer(db: AnyDb, api: NhlClient, r: Pick<InjuryReport, "name" | "lastName" | "team" | "position">, taken: Set<number>) {
+  const found = await api.searchPlayers(r.name);
+  const candidates = found.map((f) => {
+    const [fn, ...ln] = f.name.split(" ");
+    return { id: Number(f.playerId), firstName: fn ?? "", lastName: ln.join(" "), position: f.positionCode ?? "", team: f.teamAbbrev ?? null };
+  });
+  const hit = matchInjuries([r], candidates).matched[0];
+  if (!hit || taken.has(hit.playerId)) return null;
+  const p = await api.playerLanding(hit.playerId);
+  const known = await db.select({ id: teams.id }).from(teams).where(eq(teams.id, p.currentTeamId ?? -1));
+  const row = {
+    id: p.playerId,
+    firstName: p.firstName.default,
+    lastName: p.lastName.default,
+    position: p.position,
+    shootsCatches: p.shootsCatches,
+    birthDate: p.birthDate,
+    birthCountry: p.birthCountry,
+    heightIn: p.heightInInches,
+    weightLb: p.weightInPounds,
+    sweaterNumber: p.sweaterNumber,
+    currentTeamId: known.length ? p.currentTeamId : null,
+    headshotUrl: p.headshot,
+  };
+  await db.insert(players).values(row).onConflictDoUpdate({ target: players.id, set: { ...row, updatedAt: new Date() } });
+  return p.playerId;
+}
+
+/**
  * Replace the injury report with the current one from ESPN (one request), matched to NHL player ids.
  * Players who recovered drop out. Unmatched names are returned so the log can show them.
  */
@@ -640,35 +674,13 @@ export async function syncInjuries(db: AnyDb, api: NhlClient, log = console.log)
   const taken = new Set(matched.map((m) => m.playerId));
   for (const r of first.unmatched) {
     try {
-      const found = await api.searchPlayers(r.name);
-      const candidates = found.map((f) => {
-        const [fn, ...ln] = f.name.split(" ");
-        return { id: Number(f.playerId), firstName: fn ?? "", lastName: ln.join(" "), position: f.positionCode ?? "", team: f.teamAbbrev ?? null };
-      });
-      const hit = matchInjuries([r], candidates).matched[0];
-      if (!hit || taken.has(hit.playerId)) {
+      const id = await findAndStorePlayer(db, api, r, taken);
+      if (id == null) {
         unmatched.push(r);
         continue;
       }
-      const p = await api.playerLanding(hit.playerId);
-      const known = await db.select({ id: teams.id }).from(teams).where(eq(teams.id, p.currentTeamId ?? -1));
-      const row = {
-        id: p.playerId,
-        firstName: p.firstName.default,
-        lastName: p.lastName.default,
-        position: p.position,
-        shootsCatches: p.shootsCatches,
-        birthDate: p.birthDate,
-        birthCountry: p.birthCountry,
-        heightIn: p.heightInInches,
-        weightLb: p.weightInPounds,
-        sweaterNumber: p.sweaterNumber,
-        currentTeamId: known.length ? p.currentTeamId : null,
-        headshotUrl: p.headshot,
-      };
-      await db.insert(players).values(row).onConflictDoUpdate({ target: players.id, set: { ...row, updatedAt: new Date() } });
-      taken.add(p.playerId);
-      matched.push({ playerId: p.playerId, report: r });
+      taken.add(id);
+      matched.push({ playerId: id, report: r });
       added++;
     } catch (e) {
       log(`injuries: lookup for ${r.name} failed: ${String(e).slice(0, 200)}`);
@@ -695,4 +707,48 @@ export async function syncInjuries(db: AnyDb, api: NhlClient, log = console.log)
   const names = unmatched.map((r) => `${r.name} (${r.team ?? "?"})`);
   if (names.length) log(`injuries: no NHL player found for ${names.join(", ")}`);
   return { reports: reports.length, matched: matched.length, unmatched: names, added };
+}
+
+/**
+ * Add new player news from ESPN (RotoWire notes), matched to NHL player ids, and drop items older than NEWS_DAYS.
+ * Reads newest first and stops at the first page holding an item we already have, so a normal pass is one
+ * request. `days` sets how far back an empty table fills (first run, or `pnpm ingest news 14`).
+ */
+export async function syncNews(db: AnyDb, api: NhlClient, { days = 7, now = new Date(), log = console.log } = {}) {
+  const since = new Date(now.getTime() - days * 86_400_000);
+  const have = new Map((await db.select({ id: playerNews.id, src: playerNews.sourcePlayerId, playerId: playerNews.playerId }).from(playerNews)).map((r) => [r.id, r]));
+  const items = await fetchNews(api, { since, maxPages: Math.ceil(days * 4), known: (id) => have.has(id) });
+  const fresh = items.filter((i) => !have.has(i.id));
+  // ESPN athlete id → NHL id, from news and injury rows we've already matched.
+  const bySource = new Map<string, number>();
+  for (const r of have.values()) if (r.src) bySource.set(r.src, r.playerId);
+  for (const r of await db.select({ src: playerInjuries.sourcePlayerId, playerId: playerInjuries.playerId }).from(playerInjuries)) if (r.src) bySource.set(r.src, r.playerId);
+
+  const list = await db
+    .select({ id: players.id, firstName: players.firstName, lastName: players.lastName, position: players.position, team: teams.abbrev })
+    .from(players)
+    .leftJoin(teams, eq(teams.id, players.currentTeamId));
+  const rows: (typeof playerNews.$inferInsert)[] = [];
+  const unmatched = new Set<string>();
+  const looked = new Map<string, number | null>();
+  for (const i of fresh) {
+    let playerId = i.sourcePlayerId ? bySource.get(i.sourcePlayerId) : undefined;
+    if (playerId == null) playerId = matchInjuries([i], list).matched[0]?.playerId;
+    if (playerId == null) {
+      // Not stored yet (call-ups, long-term IR): one NHL search per name per pass.
+      const key = `${i.name}|${i.team}`;
+      if (!looked.has(key)) looked.set(key, await findAndStorePlayer(db, api, i, new Set()).catch(() => null));
+      playerId = looked.get(key) ?? undefined;
+    }
+    if (playerId == null) {
+      unmatched.add(`${i.name} (${i.team ?? "?"})`);
+      continue;
+    }
+    if (i.sourcePlayerId) bySource.set(i.sourcePlayerId, playerId);
+    rows.push({ id: i.id, playerId, headline: i.headline, story: i.story, publishedAt: i.publishedAt, source: "rotowire", sourcePlayerId: i.sourcePlayerId });
+  }
+  if (rows.length) await db.insert(playerNews).values(rows).onConflictDoNothing();
+  await db.delete(playerNews).where(lt(playerNews.publishedAt, new Date(now.getTime() - NEWS_DAYS * 86_400_000)));
+  if (unmatched.size) log(`news: no NHL player found for ${[...unmatched].join(", ")}`);
+  return { read: items.length, added: rows.length, unmatched: [...unmatched] };
 }

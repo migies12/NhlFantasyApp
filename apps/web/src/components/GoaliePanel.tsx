@@ -2,6 +2,7 @@ import type { TeamGoalies } from "@nhl/db";
 import Link from "next/link";
 import { StarterBadge } from "./Badges";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 export function GoaliePanel({ data }: { data: TeamGoalies }) {
   const { nextGame, goalies, confirmed } = data;
@@ -28,7 +29,7 @@ export function GoaliePanel({ data }: { data: TeamGoalies }) {
         <tbody>
           {goalies.map((g) => (
             <tr key={g.playerId} className="border-t border-[var(--line)]">
-              <td className="py-1.5"><Link href={`/players/${g.playerId}`} className="font-medium hover:underline">{g.name}</Link><InjuryTag playerId={g.playerId} />{g.startedLastGame && <span className="block text-xs text-[var(--ink-2)]">Started last game</span>}</td>
+              <td className="py-1.5"><Link href={`/players/${g.playerId}`} className="font-medium hover:underline">{g.name}</Link><InjuryTag playerId={g.playerId} /><NewsButton playerId={g.playerId} name={g.name} />{g.startedLastGame && <span className="block text-xs text-[var(--ink-2)]">Started last game</span>}</td>
               <td>{nextGame ? <StarterBadge status={g.status} /> : "–"}</td>
               <td className="text-right">{g.starts}</td>
               <td className="text-right">{g.startsLast5}</td>

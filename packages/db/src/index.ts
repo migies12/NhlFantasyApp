@@ -7,3 +7,4 @@ export * from "./lineups";
 export * from "./fantasyPool";
 export * from "./seasonTotals";
 export * from "./injuries";
+export * from "./news";

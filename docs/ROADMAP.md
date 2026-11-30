@@ -108,7 +108,6 @@ Revisit after the features above, or in the off-season.
 16. Custom stat formulas and player comparison. The projections part moved to item 25.
 17. Separate phone app with Expo. Item 12's installable site covers most of the benefit for far less work.
 20. Our own line combinations (see the user experience list). Keep linking to DailyFaceoff.
-21. News tab (see the user experience list). Needs a news source we're allowed to use.
 - Betting-app ideas: most are about money or copying strangers' picks and don't suit a private league. One possible
   later side game: a free weekly over/under pick'em on player stats among league members.
 
@@ -123,8 +122,10 @@ What Mig likes and wants kept: the kinds of stats already shown, and the PP1/PP2
     (the league's own Players page already does; the main Players page doesn't know your league yet).
 20. **Parked: lineups on our site.** Show each team's line combinations directly instead of linking out to DailyFaceoff.
     Nice to have, not urgent.
-21. **Parked: news tab.** Player and team news on the site. Needs a news source we're allowed to use, so the first step is
-    finding one and checking its terms.
+21. **Done (player news): news icon and popup.** A news icon beside every player with news in the last 30 days opens
+    his recent RotoWire notes (via ESPN's public feed, credited in the popup); a red dot marks news you haven't opened.
+    Like the injury report, this uses an unofficial feed for a private, non-commercial app: check the terms (or switch
+    source) before the site is ever public. Team news and a full news tab are still open.
 22. **Done: a "My team" entry in the navigation.** Go straight to your own team (lineup and roster) instead of going
     through the league home page. League standings get their own place, so the same information isn't shown
     twice in two different ways.

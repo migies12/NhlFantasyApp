@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TeamLogo } from "../Avatar";
 import { btnCls, cardCls, FormError, inputCls, primaryBtnCls } from "../ui";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 const POLL_MS = 3000;
 const POSITIONS = ["All", "C", "L", "R", "D", "G"] as const;
@@ -183,7 +184,7 @@ function PlayerBoard({ state, pool, busy, onPick }: { state: DraftState; pool: P
                 return (
                   <tr key={p.playerId} className="border-t border-[var(--line)]">
                     <td className="num py-1.5 text-[var(--ink-2)]">{p.rank}</td>
-                    <td><Link href={`/players/${p.playerId}`} target="_blank" className="hover:underline">{p.name}</Link><InjuryTag playerId={p.playerId} /></td>
+                    <td><Link href={`/players/${p.playerId}`} target="_blank" className="hover:underline">{p.name}</Link><InjuryTag playerId={p.playerId} /><NewsButton playerId={p.playerId} name={p.name} /></td>
                     <td>{positionLabel(p.position)}</td>
                     <td>{p.team ?? "–"}</td>
                     <td className="num text-right">{p.gp}</td>

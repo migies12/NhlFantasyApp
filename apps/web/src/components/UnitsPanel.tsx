@@ -3,6 +3,7 @@ import Link from "next/link";
 import { toi } from "@/lib/format";
 import { UNIT_HELP, UnitBadge } from "./Badges";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 type Row = { playerId: number; firstName: string; lastName: string; position: string; label: UnitLabel; secondsPerGame: number; games: number };
 
@@ -24,7 +25,7 @@ export function UnitsPanel({ rows }: { rows: Row[] }) {
               <ul className="num text-sm">
                 {rows.filter((r) => r.label === u).map((r) => (
                   <li key={r.playerId} className="flex justify-between border-b border-[var(--line)] py-1.5 last:border-0">
-                    <span><Link href={`/players/${r.playerId}`} className="font-medium hover:underline">{r.firstName} {r.lastName}</Link><InjuryTag playerId={r.playerId} /> <span className="text-xs text-[var(--ink-2)]">{r.position}</span></span>
+                    <span><Link href={`/players/${r.playerId}`} className="font-medium hover:underline">{r.firstName} {r.lastName}</Link><InjuryTag playerId={r.playerId} /><NewsButton playerId={r.playerId} name={`${r.firstName} ${r.lastName}`} /> <span className="text-xs text-[var(--ink-2)]">{r.position}</span></span>
                     <span className="text-[var(--ink-2)]">{toi(r.secondsPerGame)}</span>
                   </li>
                 ))}

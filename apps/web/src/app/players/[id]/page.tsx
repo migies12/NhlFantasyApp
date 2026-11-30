@@ -11,6 +11,7 @@ import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
 import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
 import { PlayerCard } from "@/components/PlayerCard";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 import { InjuryNotice } from "@/components/InjuryNotice";
 import { jerseyAccent } from "@/lib/jerseys";
 import { fmtPct, pct, per60, toi } from "@/lib/format";
@@ -168,6 +169,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
             <span>{fullName}</span>
             <span className="flex gap-1.5 text-base">
               <InjuryTag playerId={id} long className="!ml-0 !align-baseline" />
+              <NewsButton playerId={id} name={fullName} className="!m-0 self-center" />
               {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
               {outlook && <StarterBadge status={outlook.me.status} />}
             </span>

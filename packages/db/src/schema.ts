@@ -91,6 +91,38 @@ export const playerInjuries = pgTable("player_injuries", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Player news: RotoWire's short player notes from ESPN's public news feed (the NHL API has none), matched to
+ * NHL player ids by name and team. New items are added as they appear; items older than 30 days are pruned.
+ */
+export const playerNews = pgTable(
+  "player_news",
+  {
+    /** Source id, "espn:60173590". */
+    id: text("id").primaryKey(),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    headline: text("headline").notNull(),
+    story: text("story"),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    /** "rotowire" */
+    source: text("source").notNull(),
+    sourcePlayerId: text("source_player_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("player_news_player_idx").on(t.playerId, t.publishedAt), index("player_news_published_idx").on(t.publishedAt)],
+);
+
+/** When each user last opened a player's news, so the news icon can show a dot for anything newer. */
+export const playerNewsSeen = pgTable(
+  "player_news_seen",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    playerId: integer("player_id").notNull().references(() => players.id),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.playerId] })],
+);
+
 export const games = pgTable(
   "games",
   {

@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { callApi } from "@/lib/client-api";
 import { FormError, primaryBtnCls } from "../ui";
 import { InjuryTag } from "@/components/Injury";
+import { NewsButton } from "@/components/PlayerNews";
 
 type Team = TradesOverview["teams"][number];
 type Trade = TradesOverview["trades"][number];
@@ -56,7 +57,7 @@ function PlayerList({ players }: { players: (TradeValuePlayer & { nhlTeam?: stri
       {players.map((p) => (
         <li key={p.playerId} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 truncate">
-            <Link href={`/players/${p.playerId}`} className="player-name-sm hover:underline">{p.name}</Link><InjuryTag playerId={p.playerId} />{" "}
+            <Link href={`/players/${p.playerId}`} className="player-name-sm hover:underline">{p.name}</Link><InjuryTag playerId={p.playerId} /><NewsButton playerId={p.playerId} name={p.name} />{" "}
             <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}{p.nhlTeam ? `, ${p.nhlTeam}` : ""}</span>
           </span>
           <span className="num shrink-0 text-xs text-[var(--ink-2)]" title="Fantasy points per game, NHL games left">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>

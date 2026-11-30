@@ -2,11 +2,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NhlClient } from "@nhl/api";
-import { gameClock, games, playerInjuries, players, teams, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
+import { gameClock, games, playerInjuries, playerNews, players, teams, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { liveCycle, processGame, processPendingGames, syncConfirmedStarters, syncInjuries, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
+import { liveCycle, processGame, processPendingGames, syncConfirmedStarters, syncInjuries, syncNews, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
 
 const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
@@ -253,5 +253,45 @@ describe("injury report (in-memory Postgres)", () => {
     feed = { injuries: [] };
     await syncInjuries(db, espn, () => {});
     expect(await db.select().from(playerInjuries)).toHaveLength(1);
+  });
+});
+
+describe("player news (in-memory Postgres)", () => {
+  const item = (id: number, name: string, team: string, published: string, athleteId = id + 5000) => ({
+    id, type: "Rotowire", headline: `${name} scored twice.`, story: `<p>${name} had a night &amp; more.</p>`, published,
+    categories: [{ type: "athlete", athleteId, athlete: { id: athleteId, description: name } }, { type: "team", team: { abbreviation: team } }],
+  });
+  let pages: unknown[][] = [];
+  const calls: string[] = [];
+  const espn = new NhlClient({ fetchImpl: (async (url: string) => {
+    calls.push(url);
+    if (url.includes("/search/player")) return new Response(JSON.stringify([]));
+    const offset = Number(new URL(url).searchParams.get("offset") ?? 0);
+    return new Response(JSON.stringify({ headlines: pages[offset / 50] ?? [] }));
+  }) as unknown as typeof fetch, minIntervalMs: 0 });
+  const now = new Date("2026-11-29T22:00:00Z");
+
+  it("adds new items matched to players, stops at items it has, and prunes old ones", async () => {
+    await db.insert(teams).values({ id: 98, abbrev: "EDM", name: "Edmonton Oilers" }).onConflictDoNothing();
+    await db.insert(players).values([{ id: 9101, firstName: "Connor", lastName: "McDavid", position: "C", currentTeamId: 98 }]).onConflictDoNothing();
+    pages = [[item(1, "Connor McDavid", "EDM", "2026-11-29T20:00:00Z"), item(2, "Nobody Known", "EDM", "2026-11-29T19:00:00Z")]];
+    const r = await syncNews(db, espn, { now, log: () => {} });
+    expect(r).toMatchObject({ read: 2, added: 1, unmatched: ["Nobody Known (EDM)"] });
+    const [row] = await db.select().from(playerNews);
+    expect(row).toMatchObject({ id: "espn:1", playerId: 9101, story: "Connor McDavid had a night & more.", sourcePlayerId: "5001" });
+
+    // Next pass: a full first page that holds an item we already have is the only request.
+    const full = Array.from({ length: 49 }, (_, k) => item(100 + k, "Connor McDavid", "EDM", "2026-11-29T21:00:00Z", 5001));
+    pages = [[...full, item(1, "Connor McDavid", "EDM", "2026-11-29T20:00:00Z")], [item(3, "Connor McDavid", "EDM", "2026-11-29T18:00:00Z")]];
+    calls.length = 0;
+    const r2 = await syncNews(db, espn, { now, log: () => {} });
+    expect(calls).toHaveLength(1);
+    expect(r2.added).toBe(49);
+
+    // Items older than 30 days drop out.
+    await db.insert(playerNews).values({ id: "espn:old", playerId: 9101, headline: "Old", publishedAt: new Date("2026-10-01T00:00:00Z"), source: "rotowire" });
+    pages = [[item(1, "Connor McDavid", "EDM", "2026-11-29T20:00:00Z")]];
+    await syncNews(db, espn, { now, log: () => {} });
+    expect((await db.select().from(playerNews).where(eq(playerNews.id, "espn:old")))).toHaveLength(0);
   });
 });

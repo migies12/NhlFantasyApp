@@ -54,6 +54,12 @@ The live watcher keeps today's games current so fantasy matchups move during NHL
   are matched to NHL players by name and team; anyone we've never stored (long-term IR players aren't on the
   NHL's "current" rosters) is found with the NHL player search and added. `pnpm ingest injuries` runs it by hand
   and prints any names it couldn't match. An empty feed (an ESPN outage) keeps the last report.
+- On the same 15-minute beat it adds new player news (`player_news`, job `watcher:news`): RotoWire's player notes from
+  ESPN's public news feed (`now.core.api.espn.com/v1/sports/news?...&content=rotowire`, 50 a page, newest first).
+  It stops at the first page holding an item it already has, so a pass is usually one request. Items are matched to
+  NHL players by ESPN athlete id (remembered from earlier news and injury rows), then name and team, then NHL player
+  search. Items older than 30 days are deleted. `pnpm ingest news [days]` runs it by hand (fills the last 7 days on
+  an empty table). Which news each user has opened is in `player_news_seen` (the red dot on the news icon).
 - Matchup, scoreboard and league home pages refresh themselves every 30 seconds while games are on and say
   "Live, updated just now". If the watcher stops, they say when scores were last updated instead.
 
