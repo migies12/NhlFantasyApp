@@ -46,6 +46,9 @@ export function easternDate(now: Date) {
   return now.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
 
+/** Re-read the injury report this often (and on start). One request to ESPN. */
+export const INJURIES_EVERY_MS = 15 * 60_000;
+
 /** Re-read the schedule and process missed finals this often (and on start). */
 export const CATCH_UP_EVERY_MS = 30 * 60_000;
 

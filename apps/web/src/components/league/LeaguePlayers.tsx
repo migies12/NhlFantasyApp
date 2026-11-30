@@ -1,6 +1,7 @@
 "use client";
 import type { PlayerAvailability } from "@nhl/league";
-import { positionLabel } from "@nhl/league/rules";
+import { injuryLabel, positionLabel } from "@nhl/league/rules";
+import { useInjuries } from "../Injury";
 import type { ScoringRules } from "@nhl/stats";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -12,6 +13,8 @@ import { btnCls, FormError, inputCls, primaryBtnCls } from "../ui";
 type Mine = { playerId: number; name: string; position: string; slot: string | null };
 const SHOW = ["Available", "Free agents", "On waivers", "All players"] as const;
 type Show = (typeof SHOW)[number];
+const HEALTH = ["Any health", "Healthy only", "Injured only"] as const;
+type Health = (typeof HEALTH)[number];
 
 /**
  * The league's Players tab: the same tables as the main Players page (league scoring), plus who has each
@@ -35,6 +38,8 @@ export function LeaguePlayers({ leagueId, goalies, skaters, goalieRows, availabi
 }) {
   const router = useRouter();
   const [show, setShow] = useState<Show>("Available");
+  const injuries = useInjuries();
+  const [health, setHealth] = useState<Health>("Any health");
   const [target, setTarget] = useState<{ playerId: number; name: string; position: string; kind: "waivers" | "free_agent" } | null>(null);
   const [drop, setDrop] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -45,9 +50,11 @@ export function LeaguePlayers({ leagueId, goalies, skaters, goalieRows, availabi
   const include = useCallback(
     (id: number) => {
       const k = avail(id).kind;
+      if (health === "Healthy only" && injuries[id]) return false;
+      if (health === "Injured only" && !injuries[id]) return false;
       return show === "All players" ? true : show === "Available" ? k !== "rostered" : show === "Free agents" ? k === "free_agent" : k === "waivers";
     },
-    [avail, show],
+    [avail, show, health, injuries],
   );
   const status = useMemo(
     () => ({
@@ -95,6 +102,9 @@ export function LeaguePlayers({ leagueId, goalies, skaters, goalieRows, availabi
       <select value={show} onChange={(e) => setShow(e.target.value as Show)} className="ctl" aria-label="Show">
         {SHOW.map((s) => <option key={s}>{s}</option>)}
       </select>
+      <select value={health} onChange={(e) => setHealth(e.target.value as Health)} className="ctl" aria-label="Injuries" title="Injury report: IR, out, day to day and suspended players">
+        {HEALTH.map((s) => <option key={s}>{s}</option>)}
+      </select>
     </>
   );
 
@@ -109,7 +119,7 @@ export function LeaguePlayers({ leagueId, goalies, skaters, goalieRows, availabi
             Drop a player (needed if your roster has no spot for this position)
             <select value={drop} onChange={(e) => setDrop(e.target.value)} className={inputCls}>
               <option value="">Don&apos;t drop anyone</option>
-              {myRoster.map((p) => <option key={p.playerId} value={p.playerId}>{p.name} ({positionLabel(p.position)}{p.slot ? `, ${p.slot}` : ""})</option>)}
+              {myRoster.map((p) => <option key={p.playerId} value={p.playerId}>{p.name} ({positionLabel(p.position)}{p.slot ? `, ${p.slot}` : ""}){injuries[p.playerId] ? `, ${injuryLabel(injuries[p.playerId]!.status).tag}` : ""}</option>)}
             </select>
           </label>
           <div className="mt-3 flex gap-2">

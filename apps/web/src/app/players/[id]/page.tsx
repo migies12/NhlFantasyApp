@@ -1,4 +1,4 @@
-import { allPlayerUnits, eq, goalieOutlook, playerCareer, players, playerGameLog, playerShots, playerStrengthSplits, teams } from "@nhl/db";
+import { allPlayerUnits, eq, goalieOutlook, playerCareer, playerInjury, players, playerGameLog, playerShots, playerStrengthSplits, teams } from "@nhl/db";
 import { eligibilityOf, positionLabel } from "@nhl/league";
 import Link from "next/link";
 
@@ -10,6 +10,8 @@ import { StarterBadge, TeamLogo, UNIT_HELP, UnitBadge } from "@/components/Badge
 import { DailyFaceoffLink } from "@/components/DailyFaceoffLink";
 import { getDb, seasonLabel, seasonParam, todayEastern } from "@/lib/db";
 import { PlayerCard } from "@/components/PlayerCard";
+import { InjuryTag } from "@/components/Injury";
+import { InjuryNotice } from "@/components/InjuryNotice";
 import { jerseyAccent } from "@/lib/jerseys";
 import { fmtPct, pct, per60, toi } from "@/lib/format";
 import { StatLinesTable, type StatLineRow } from "@/components/PlayerTables";
@@ -45,7 +47,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
   if (!p) notFound();
   const isGoalie = p.players.position === "G";
   const tab: Tab = TABS.some((t) => t.key === sp.tab && !(isGoalie && "skatersOnly" in t)) ? (sp.tab as Tab) : "overview";
-  const [fullLog, splits, shotRes, unitMap, outlook, career, teamRows] = await Promise.all([
+  const [fullLog, splits, shotRes, unitMap, outlook, career, teamRows, injury] = await Promise.all([
     playerGameLog(db, id, season),
     playerStrengthSplits(db, id, season),
     playerShots(db, id, season),
@@ -53,6 +55,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
     isGoalie ? goalieOutlook(db, id, season, todayEastern()) : Promise.resolve(null),
     playerCareer(db, id),
     db.select({ id: teams.id, abbrev: teams.abbrev }).from(teams),
+    playerInjury(db, id),
   ]);
   const abbrev = new Map(teamRows.map((t) => [t.id, t.abbrev]));
   // Backup goalies are listed in games they never played; only count games with ice time.
@@ -164,6 +167,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
           <h1 className="page-title mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <span>{fullName}</span>
             <span className="flex gap-1.5 text-base">
+              <InjuryTag playerId={id} long className="!ml-0 !align-baseline" />
               {units.map((u) => <UnitBadge key={u.label} label={u.label} />)}
               {outlook && <StarterBadge status={outlook.me.status} />}
             </span>
@@ -180,6 +184,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
           {fantasyPos.includes("/") && <span className="badge badge-soft" title="Fantasy eligibility, from how he's been used this season and last (faceoffs taken per game)">Fantasy {positionLabel(fantasyPos)}</span>}
           {p.teams && <DailyFaceoffLink teamName={p.teams.name} compact />}
         </p>
+        {injury && <InjuryNotice report={injury} today={todayEastern()} />}
         <div className="figs" aria-label={`${seasonLabel(season)} season`}>
           {figs.map(([v, label, title]) => (
             <div key={title ?? label}>

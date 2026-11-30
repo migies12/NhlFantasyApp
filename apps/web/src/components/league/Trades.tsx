@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { callApi } from "@/lib/client-api";
 import { FormError, primaryBtnCls } from "../ui";
+import { InjuryTag } from "@/components/Injury";
 
 type Team = TradesOverview["teams"][number];
 type Trade = TradesOverview["trades"][number];
@@ -55,7 +56,7 @@ function PlayerList({ players }: { players: (TradeValuePlayer & { nhlTeam?: stri
       {players.map((p) => (
         <li key={p.playerId} className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 truncate">
-            <Link href={`/players/${p.playerId}`} className="player-name-sm hover:underline">{p.name}</Link>{" "}
+            <Link href={`/players/${p.playerId}`} className="player-name-sm hover:underline">{p.name}</Link><InjuryTag playerId={p.playerId} />{" "}
             <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}{p.nhlTeam ? `, ${p.nhlTeam}` : ""}</span>
           </span>
           <span className="num shrink-0 text-xs text-[var(--ink-2)]" title="Fantasy points per game, NHL games left">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>
@@ -147,6 +148,7 @@ function PickList({ title, players, picked, toggle, disabled }: { title: string;
               <span className="flex min-w-0 items-center gap-2">
                 <input type="checkbox" className="accent-[var(--blue-fill)]" checked={picked.has(p.playerId)} disabled={disabled?.has(p.playerId)} onChange={() => toggle(p.playerId)} />
                 <span className="truncate font-medium">{p.name}</span>
+                <InjuryTag playerId={p.playerId} className="!ml-0" />
                 <span className="text-xs text-[var(--ink-2)]">{positionLabel(p.position)}</span>
               </span>
               <span className="num shrink-0 text-xs text-[var(--ink-2)]">{p.fptsPerGame.toFixed(2)}/gm · {p.gamesLeft} left</span>

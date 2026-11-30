@@ -6,3 +6,4 @@ export { and, asc, desc, eq, sql } from "drizzle-orm";
 export * from "./lineups";
 export * from "./fantasyPool";
 export * from "./seasonTotals";
+export * from "./injuries";

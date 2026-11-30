@@ -1,6 +1,8 @@
 import {
   clockToSeconds,
+  fetchInjuries,
   fetchSeasonTotals,
+  matchInjuries,
   seasonForDate,
   type BoxscoreGoalie,
   type BoxscoreSkater,
@@ -9,7 +11,7 @@ import {
   type PlayByPlayResponse,
   type ScheduleGame,
 } from "@nhl/api";
-import { events, gameClock, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
+import { events, gameClock, playerInjuries, gameStarters, playerSeasonTotals, games, ingestRuns, playerGameOnIce, playerGameStats, players, rawApiResponses, shifts, teamUnits, teams } from "@nhl/db";
 import { assignUnits, normalizePlayByPlay, onIceShotCounts, scoringPlayStats, specialTeamsUsage, toiByStrength, type GameEvent, type Shift } from "@nhl/stats";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -615,4 +617,82 @@ export async function syncSeasonTotals(db: AnyDb, api: NhlClient, season: number
   }
   log(`${season}: ${total} player lines`);
   return total;
+}
+
+/**
+ * Replace the injury report with the current one from ESPN (one request), matched to NHL player ids.
+ * Players who recovered drop out. Unmatched names are returned so the log can show them.
+ */
+export async function syncInjuries(db: AnyDb, api: NhlClient, log = console.log) {
+  const reports = await fetchInjuries(api);
+  const list = await db
+    .select({ id: players.id, firstName: players.firstName, lastName: players.lastName, position: players.position, team: teams.abbrev })
+    .from(players)
+    .leftJoin(teams, eq(teams.id, players.currentTeamId));
+  // An empty feed is far more likely an outage than a league with nobody hurt: keep the last report.
+  if (reports.length === 0) return { reports: 0, matched: 0, unmatched: [] as string[], added: 0 };
+  const first = matchInjuries(reports, list);
+  const matched = [...first.matched];
+  const unmatched: typeof first.unmatched = [];
+  // Players we've never stored (long-term IR players aren't on "current" rosters and haven't played):
+  // find them with the NHL's player search, then store their bio so the next sync matches them directly.
+  let added = 0;
+  const taken = new Set(matched.map((m) => m.playerId));
+  for (const r of first.unmatched) {
+    try {
+      const found = await api.searchPlayers(r.name);
+      const candidates = found.map((f) => {
+        const [fn, ...ln] = f.name.split(" ");
+        return { id: Number(f.playerId), firstName: fn ?? "", lastName: ln.join(" "), position: f.positionCode ?? "", team: f.teamAbbrev ?? null };
+      });
+      const hit = matchInjuries([r], candidates).matched[0];
+      if (!hit || taken.has(hit.playerId)) {
+        unmatched.push(r);
+        continue;
+      }
+      const p = await api.playerLanding(hit.playerId);
+      const known = await db.select({ id: teams.id }).from(teams).where(eq(teams.id, p.currentTeamId ?? -1));
+      const row = {
+        id: p.playerId,
+        firstName: p.firstName.default,
+        lastName: p.lastName.default,
+        position: p.position,
+        shootsCatches: p.shootsCatches,
+        birthDate: p.birthDate,
+        birthCountry: p.birthCountry,
+        heightIn: p.heightInInches,
+        weightLb: p.weightInPounds,
+        sweaterNumber: p.sweaterNumber,
+        currentTeamId: known.length ? p.currentTeamId : null,
+        headshotUrl: p.headshot,
+      };
+      await db.insert(players).values(row).onConflictDoUpdate({ target: players.id, set: { ...row, updatedAt: new Date() } });
+      taken.add(p.playerId);
+      matched.push({ playerId: p.playerId, report: r });
+      added++;
+    } catch (e) {
+      log(`injuries: lookup for ${r.name} failed: ${String(e).slice(0, 200)}`);
+      unmatched.push(r);
+    }
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(playerInjuries);
+    if (matched.length)
+      await tx.insert(playerInjuries).values(
+        matched.map(({ playerId, report: r }) => ({
+          playerId,
+          status: r.status,
+          injury: r.injury,
+          returnDate: r.returnDate,
+          note: r.note,
+          detail: r.detail,
+          reportedAt: r.reportedAt,
+          source: "espn",
+          sourcePlayerId: r.sourcePlayerId,
+        })),
+      );
+  });
+  const names = unmatched.map((r) => `${r.name} (${r.team ?? "?"})`);
+  if (names.length) log(`injuries: no NHL player found for ${names.join(", ")}`);
+  return { reports: reports.length, matched: matched.length, unmatched: names, added };
 }

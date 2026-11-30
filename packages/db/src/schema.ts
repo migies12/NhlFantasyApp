@@ -67,6 +67,30 @@ export const players = pgTable(
   (t) => [index("players_team_idx").on(t.currentTeamId)],
 );
 
+/**
+ * Current injury report: one row per player who is injured, day to day or suspended right now.
+ * A snapshot, replaced whole on every sync (players who recovered drop out). Source: ESPN's public
+ * NHL injuries feed (the NHL API has none), matched to NHL player ids by name and team.
+ */
+export const playerInjuries = pgTable("player_injuries", {
+  playerId: integer("player_id").primaryKey().references(() => players.id),
+  /** IR, IR-LT, IR-NR, OUT, DTD or SUSP */
+  status: text("status").notNull(),
+  /** "Upper body", "Lower body", "Illness"… */
+  injury: text("injury"),
+  /** Expected return date when the source gives one (often a guess). */
+  returnDate: date("return_date"),
+  /** One-line update ("placed on IR Saturday…"). */
+  note: text("note"),
+  /** Longer update. */
+  detail: text("detail"),
+  /** When the source last changed this player's report. */
+  reportedAt: timestamp("reported_at", { withTimezone: true }),
+  source: text("source").notNull(),
+  sourcePlayerId: text("source_player_id"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const games = pgTable(
   "games",
   {

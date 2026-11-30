@@ -2,6 +2,7 @@ import type { WeekPlannerView } from "@nhl/league";
 import { positionLabel } from "@nhl/league/rules";
 import Link from "next/link";
 import { PlayerHeadshot, PositionBadge, TeamLogo } from "../Badges";
+import { InjuryTag } from "@/components/Injury";
 
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
 const monthDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -87,7 +88,8 @@ export function WeekPlanner({ view, leagueId }: { view: WeekPlannerView; leagueI
                       <Link href={`/players/${p.playerId}`} className="block truncate font-semibold hover:underline">{p.name}</Link>
                       <span className="flex items-center gap-1.5 text-xs text-[var(--ink-2)]">
                         <TeamLogo src={p.nhlLogo} size={16} />{p.nhlTeam ?? "–"} <PositionBadge pos={positionLabel(p.position)} />
-                        {p.slot === "IR" && <span className="badge badge-live">IR</span>}
+                        {p.slot === "IR" && <span className="badge badge-live" title="In your injured reserve slot">IR slot</span>}
+                        <InjuryTag playerId={p.playerId} className="!ml-0" />
                       </span>
                     </span>
                   </span>

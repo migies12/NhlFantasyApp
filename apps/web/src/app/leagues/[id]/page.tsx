@@ -12,6 +12,7 @@ import { cardCls } from "@/components/ui";
 import { skaterLine } from "@/lib/fantasy";
 import { requireDb } from "@/lib/leagues";
 import { requestOrigin, requireUser } from "@/lib/session";
+import { InjuryTag } from "@/components/Injury";
 
 export const dynamic = "force-dynamic";
 
@@ -156,7 +157,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             {top.map((r) => (
               <tr key={r.playerId}>
                 <td className="r text-[var(--ink-3)]">{r.rank}</td>
-                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link></td>
+                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link><InjuryTag playerId={r.playerId} /></td>
                 <td>{positionLabel(r.position)}</td>
                 <td>{r.team ?? "–"}</td>
                 <td className="r">{r.gp}</td>
@@ -179,7 +180,7 @@ export default async function LeaguePage({ params }: { params: Promise<{ id: str
             {topGoalies.map((r) => (
               <tr key={r.playerId}>
                 <td className="r text-[var(--ink-3)]">{r.rank}</td>
-                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link></td>
+                <td><Link href={`/players/${r.playerId}`} className="player-name-sm hover:underline">{r.name}</Link><InjuryTag playerId={r.playerId} /></td>
                 <td>{r.team ?? "–"}</td>
                 <td className="r">{r.gp}</td>
                 <td className="r">{r.wins}</td>
