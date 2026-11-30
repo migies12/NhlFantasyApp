@@ -25,7 +25,7 @@ export default async function LeagueLayout({ children, params }: { children: Rea
     <div className="space-y-7">
       <div>
         <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-sm text-[var(--ink-2)]">
-          <Link href="/leagues" className="crumb">Leagues</Link>
+          <Link href="/leagues" className="crumb">My Teams</Link>
           <span className="text-[var(--ink-3)]" aria-hidden>/</span>
           <Link href={`/leagues/${id}`} className="text-[15px] font-bold text-[var(--ink)] hover:underline">{league.name}</Link>
           <span>
