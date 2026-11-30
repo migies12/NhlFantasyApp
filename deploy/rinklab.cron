@@ -1,0 +1,7 @@
+# Installed to /etc/cron.d/rinklab by deploy/setup-server.sh. Times are UTC.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Nightly database backup, 4:30 AM Eastern-ish.
+30 9 * * * __USER__ bash __APP_DIR__/deploy/backup.sh >> __APP_DIR__/deploy/logs/backup.log 2>&1
+# Morning refresh: schedule, standings, rosters, finished games.
+0 10 * * * __USER__ cd __APP_DIR__ && docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm tools pnpm ingest daily >> deploy/logs/ingest-daily.log 2>&1

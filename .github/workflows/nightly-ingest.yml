@@ -1,7 +1,7 @@
 name: Nightly ingest
+# Manual only: the Oracle server runs `pnpm ingest daily` itself every morning (deploy/rinklab.cron).
+# Running this needs a DATABASE_URL secret that GitHub can reach.
 on:
-  schedule:
-    - cron: "0 10 * * *" # 10:00 UTC = 5-6 AM Eastern, after the last West Coast games
   workflow_dispatch:
 jobs:
   ingest:
