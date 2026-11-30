@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Jersey } from "@/components/Jersey";
 import { LiveNote, LiveRefresh, TickNumber } from "@/components/LiveScores";
+import { PointsButton } from "@/components/PointsBreakdown";
 import { CentreIce, iceFromMatchup } from "@/components/league/CentreIce";
 import { gameText, isLive } from "@/lib/games";
 import { requireDb } from "@/lib/leagues";
@@ -21,7 +22,7 @@ const projTitle = (p: Side["players"][number]) => {
   return `${parts} at ${p.fptsPerGame.toFixed(2)} points per game`;
 };
 
-function Lineup({ side }: { side: Side }) {
+function Lineup({ side, leagueId, day }: { side: Side; leagueId: string; day: string }) {
   const players = [...side.players].sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot));
   return (
     <section className="min-w-0">
@@ -42,7 +43,11 @@ function Lineup({ side }: { side: Side }) {
                     </span>
                   </Link>
                 </td>
-                <td className={`r pts !text-lg ${!p.dayPoints ? "zero" : ""}`}><TickNumber value={p.dayPoints} /></td>
+                <td className={`r pts !text-lg ${!p.dayPoints ? "zero" : ""}`}>
+                  <PointsButton value={p.dayPoints} name={p.name} context={`${fmtDay(day)}, ${gameText(p.game)}${p.active ? "" : " (bench, doesn't count)"}`} source={{ kind: "league", leagueId, playerId: p.playerId, day }}>
+                    <TickNumber value={p.dayPoints} />
+                  </PointsButton>
+                </td>
                 <td className="r"><TickNumber value={p.weekPoints} /></td>
                 <td className="r text-[var(--ink-2)]" title={p.projectedLeft ? projTitle(p) : undefined}>
                   {p.projectedLeft ? `+${p.projectedLeft.toFixed(1)}` : "–"}
@@ -96,8 +101,8 @@ export default async function MatchupPage({ params, searchParams }: { params: Pr
         {m.away?.mine && !m.final && <Link href={`/leagues/${id}/teams/${m.away.id}?day=${m.day}`} className="btn btn-primary ml-auto">Set my lineup</Link>}
       </div>
       <div className="grid gap-8 lg:grid-cols-2">
-        {m.home && <Lineup side={m.home} />}
-        {m.away && <Lineup side={m.away} />}
+        {m.home && <Lineup side={m.home} leagueId={id} day={m.day} />}
+        {m.away && <Lineup side={m.away} leagueId={id} day={m.day} />}
       </div>
     </div>
   );

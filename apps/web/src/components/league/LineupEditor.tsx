@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { callApi } from "@/lib/client-api";
 import { gameText, isLive } from "@/lib/games";
 import { TickNumber } from "@/components/LiveScores";
+import { PointsButton } from "@/components/PointsBreakdown";
 import { Jersey } from "../Jersey";
 import { DropButton } from "./LeagueMoveButtons";
 import { btnCls, FormError, primaryBtnCls } from "../ui";
@@ -207,7 +208,11 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
                         </Link>
                       </td>
                       <td className={`${gameCls(p.game)} max-sm:hidden`}>{gameText(p.game)}</td>
-                      <td className={`r pts ${pts === 0 ? "zero" : ""}`}>{pts == null ? <span className="zero">–</span> : <TickNumber value={pts} />}</td>
+                      <td className={`r pts ${pts === 0 ? "zero" : ""}`}>
+                        <PointsButton value={pts} name={p.name} context={`${dayLabel(view.day, view.today)}, ${gameText(p.game)}${slot === "BN" || slot === "IR" ? ` (${slot === "BN" ? "bench" : "IR"}, doesn't count)` : ""}`} source={{ kind: "league", leagueId, playerId: p.playerId, day: view.day }}>
+                          {pts != null && <TickNumber value={pts} />}
+                        </PointsButton>
+                      </td>
                       {view.editable && (
                         <td className="r">
                           {p.locked ? (

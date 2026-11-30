@@ -3,6 +3,7 @@ import { goalieStatLine, skaterStatLine } from "@nhl/league/rules";
 import { fantasyPoints } from "@nhl/stats";
 import { fmt, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
+import { PointsButton } from "./PointsBreakdown";
 
 /** One season line (career table) or one game (game log), skater or goalie numbers. */
 export interface StatLineRow {
@@ -55,12 +56,13 @@ const DECISION: Record<string, string> = { W: "W", L: "L", O: "OTL" };
  * Season-by-season or game-by-game numbers with fantasy points under the visitor's scoring.
  * `kind` picks the first column's header; `goalie` switches to goalie columns.
  */
-export function StatLinesTable({ rows, goalie, kind }: { rows: StatLineRow[]; goalie: boolean; kind: "season" | "game" }) {
+export function StatLinesTable({ rows, goalie, kind, playerName }: { rows: StatLineRow[]; goalie: boolean; kind: "season" | "game"; playerName?: string }) {
   const [rules] = useScoringRules();
-  const fpts = (r: StatLineRow) =>
+  const lineOf = (r: StatLineRow) =>
     goalie
-      ? fantasyPoints(goalieStatLine({ wins: r.wins ?? 0, losses: r.losses ?? 0, otl: r.otl ?? 0, saves: r.saves ?? 0, goalsAgainst: r.goalsAgainst ?? 0, shutouts: r.shutouts ?? 0 }), rules)
-      : fantasyPoints(skaterStatLine({ ...r, cf5v5: 0 }), rules);
+      ? goalieStatLine({ wins: r.wins ?? 0, losses: r.losses ?? 0, otl: r.otl ?? 0, saves: r.saves ?? 0, goalsAgainst: r.goalsAgainst ?? 0, shutouts: r.shutouts ?? 0 })
+      : skaterStatLine({ ...r, cf5v5: 0 });
+  const fpts = (r: StatLineRow) => fantasyPoints(lineOf(r), rules);
   const perGame = kind === "season";
   const game = kind === "game";
   return (
@@ -130,7 +132,13 @@ export function StatLinesTable({ rows, goalie, kind }: { rows: StatLineRow[]; go
                     <td className="r">{avgToi == null ? "–" : toi(avgToi)}</td>
                   </>
                 )}
-                <td className={`r font-display text-[17px] font-extrabold ${f === 0 ? "zero" : ""}`}>{f.toFixed(1)}</td>
+                <td className={`r font-display text-[17px] font-extrabold ${f === 0 ? "zero" : ""}`}>
+                  {game && !r.total ? (
+                    <PointsButton value={f} name={playerName ?? "This game"} context={[r.label, r.sub, r.result].filter(Boolean).join(", ")} source={{ kind: "line", line: lineOf(r), rules }} rulesNote="Your scoring rules (change them on the Fantasy scoring page)." />
+                  ) : (
+                    f.toFixed(1)
+                  )}
+                </td>
                 {perGame && <td className="r">{r.gp ? (f / r.gp).toFixed(2) : "–"}</td>}
               </tr>
             );
