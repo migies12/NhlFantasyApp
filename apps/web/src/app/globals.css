@@ -350,6 +350,40 @@ tr.moving td { background: var(--boards); }
   .scrim { display: block; position: fixed; inset: 0; background: var(--scrim); z-index: 49; }
 }
 
+/* Points breakdown: a clickable fantasy total and its popup (same frame as the Move popup). */
+.pts-btn {
+  font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 3px; cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 4px; text-decoration-thickness: 1px;
+}
+.pts-btn:hover { background: var(--boards); text-decoration-color: currentColor; }
+.pts-btn[aria-expanded="true"] { background: var(--ink); color: var(--ice); text-decoration: none; }
+.pts-pop {
+  position: absolute; z-index: 50; width: 300px; background: var(--ice); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: var(--float-shadow); padding: 10px 12px 10px; color: var(--ink);
+}
+.pts-pop .hd { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.pts-pop .hd > div { flex: 1; }
+.pts-pop .hd b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.1; }
+.pts-pop .hd small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.pts-pop .hd small.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: 1px; }
+.pts-pop .x { flex: none; width: 40px; height: 40px; margin: -6px -6px 0 0; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 24px; line-height: 1; cursor: pointer; }
+.pts-pop .x:hover { background: var(--boards); color: var(--ink); }
+.pts-pop table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pts-pop th, .pts-pop td { padding: 5px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+.pts-pop th { font-weight: 700; width: 56px; }
+.pts-pop th abbr { text-decoration: none; }
+.pts-pop td.calc { color: var(--ink-2); }
+.pts-pop td.r { text-align: right; font-weight: 600; }
+.pts-pop td.neg { color: var(--ink-2); }
+.pts-pop .tot { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 6px; font-weight: 600; }
+.pts-pop .tot b { font-family: var(--font-display); font-weight: 900; font-size: 28px; line-height: 1; }
+.pts-pop .note { margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+.pts-pop .none { padding: 6px 0 8px; color: var(--ink-2); font-size: 14px; }
+@media (max-width: 640px) {
+  .pts-pop { position: fixed; left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; border-radius: 14px; padding: 14px 16px; }
+  .pts-pop th, .pts-pop td { padding: 8px 0; }
+}
+
 /* Player card (player page hero): the card front. */
 .player-card { aspect-ratio: 2.5 / 3.5; border-radius: 14px; padding: 8px; background: var(--glass); position: relative; }
 .player-card .in { height: 100%; border-radius: 6px; background: var(--ice); overflow: hidden; position: relative; display: flex; flex-direction: column; }
@@ -380,7 +414,7 @@ tr.moving td { background: var(--boards); }
 @media (prefers-reduced-motion: no-preference) {
   .page-enter { animation: page-enter 200ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
   .league-context { animation: fade-in 200ms ease-out both; }
-  [role="alert"], .pop-in, .move-pop { animation: pop-in 140ms ease-out both; }
+  [role="alert"], .pop-in, .move-pop, .pts-pop { animation: pop-in 140ms ease-out both; }
   .centre-ice .big { animation: lamp 0.9s ease-out both; }
 
   .btn, .tab, .ctl, .move-btn { transition: background-color 140ms, border-color 140ms, color 140ms, box-shadow 140ms, transform 90ms ease-out; }

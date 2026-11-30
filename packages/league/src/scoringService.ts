@@ -4,7 +4,7 @@
  */
 import { positionMap } from "./eligibilityService";
 import { fantasyTeams, gameClock, games, leagueActivity, leagueMembers, leagues, leagueWeeks, matchups, playerGameOnIce, playerGameStats, teamDayPoints } from "@nhl/db";
-import { fantasyPoints, type ScoringRules } from "@nhl/stats";
+import { fantasyPoints, pointsBreakdown, type ScoringRules, type StatLine } from "@nhl/stats";
 import { and, asc, between, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { LeagueError } from "./errors";
 import { profilesFor } from "./profileService";
@@ -30,6 +30,20 @@ export interface DayBreakdown {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** One player's game row as the scoring engine's stat line (goalies score only on goalie stats). */
+function gameStatLine(s: typeof playerGameStats.$inferSelect, cf5v5: number): StatLine {
+  return s.position === "G"
+    ? goalieStatLine({
+        wins: s.decision === "W" ? 1 : 0,
+        losses: s.decision === "L" ? 1 : 0,
+        otl: s.decision === "O" ? 1 : 0,
+        saves: s.saves ?? 0,
+        goalsAgainst: s.goalsAgainst ?? 0,
+        shutouts: s.decision === "W" && (s.goalsAgainst ?? 0) === 0 ? 1 : 0,
+      })
+    : skaterStatLine({ ...s, cf5v5 });
+}
+
 /** Fantasy points for every rostered player of a team on one day, from that day's games. */
 async function computeTeamDay(db: AnyDb, settings: LeagueSettings, rules: ScoringRules, teamId: string, day: string, now: Date) {
   const { rows } = await lineupFor(db, teamId, day, settings.roster, now, await positionMap(db));
@@ -46,17 +60,7 @@ async function computeTeamDay(db: AnyDb, settings: LeagueSettings, rules: Scorin
     const st = stats.find((x) => x.s.playerId === r.playerId);
     if (!st) return { playerId: r.playerId, slot: r.slot, points: 0, played: false };
     const s = st.s;
-    const line =
-      s.position === "G"
-        ? goalieStatLine({
-            wins: s.decision === "W" ? 1 : 0,
-            losses: s.decision === "L" ? 1 : 0,
-            otl: s.decision === "O" ? 1 : 0,
-            saves: s.saves ?? 0,
-            goalsAgainst: s.goalsAgainst ?? 0,
-            shutouts: s.decision === "W" && (s.goalsAgainst ?? 0) === 0 ? 1 : 0,
-          })
-        : skaterStatLine({ ...s, cf5v5: Number(st.cf5v5) });
+    const line = gameStatLine(s, Number(st.cf5v5));
     return { playerId: r.playerId, slot: r.slot, points: round2(fantasyPoints(line, rules)), played: s.toiSeconds > 0 };
   });
   const points = round2(breakdown.filter((b) => isActiveSlot(b.slot)).reduce((a, b) => a + b.points, 0));
@@ -107,6 +111,27 @@ export async function teamDays(db: AnyDb, leagueId: string, teamIds: string[], f
   }
   return out;
 }
+
+/**
+ * How one player's fantasy points on one day add up under the league's scoring for that day:
+ * each scored stat with count × points. Games in progress count what has happened so far,
+ * the same way the lineup and matchup totals do.
+ */
+export async function playerDayPoints(db: AnyDb, leagueId: string, userId: string, playerId: number, day: string) {
+  await requireMember(db, leagueId, userId);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new LeagueError("invalid_input", "Day must look like YYYY-MM-DD.");
+  const rules = scoringForDate(await scoringHistory(db, leagueId), day)?.rules ?? {};
+  const [st] = await db
+    .select({ s: playerGameStats, state: games.state, cf5v5: sql<number>`coalesce(${playerGameOnIce.cf}, 0)` })
+    .from(playerGameStats)
+    .innerJoin(games, eq(games.id, playerGameStats.gameId))
+    .leftJoin(playerGameOnIce, and(eq(playerGameOnIce.gameId, playerGameStats.gameId), eq(playerGameOnIce.playerId, playerGameStats.playerId), eq(playerGameOnIce.strength, "5v5")))
+    .where(and(eq(games.gameDate, day), eq(playerGameStats.playerId, playerId)));
+  if (!st) return { playerId, day, played: false, live: false, items: [], total: 0 };
+  const { items, total } = pointsBreakdown(gameStatLine(st.s, Number(st.cf5v5)), rules);
+  return { playerId, day, played: st.s.toiSeconds > 0, live: ["LIVE", "CRIT"].includes(st.state), items, total };
+}
+export type PlayerDayPoints = Awaited<ReturnType<typeof playerDayPoints>>;
 
 const sumDays = (m: Map<string, { points: number }> | undefined) => round2([...(m?.values() ?? [])].reduce((a, b) => a + b.points, 0));
 

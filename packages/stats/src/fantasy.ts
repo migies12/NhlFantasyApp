@@ -84,3 +84,36 @@ export function rankByFantasyPoints<T extends { line: StatLine }>(rows: T[], rul
     .sort((a, b) => b.fantasyPoints - a.fantasyPoints)
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
+
+/** Hockey abbreviations for each scorable stat (the full name is in SCORABLE_STATS). */
+export const STAT_ABBREV: Record<ScorableStat, string> = {
+  goals: "G", assists: "A", points: "PTS", plusMinus: "+/-", pim: "PIM", ppg: "PPG", ppa: "PPA", ppp: "PPP",
+  shg: "SHG", shp: "SHP", gwg: "GWG", sog: "SOG", hits: "HIT", blocks: "BLK", fow: "FOW", fol: "FOL",
+  takeaways: "TK", giveaways: "GV", toiMinutes: "TOI", wins: "W", losses: "L", otl: "OTL", saves: "SV",
+  goalsAgainst: "GA", shutouts: "SO", ixg: "ixG", cfOnIce5v5: "CF",
+};
+
+export interface PointsBreakdownItem {
+  stat: ScorableStat;
+  /** How many of the stat (minutes for toiMinutes). */
+  count: number;
+  /** Points per one of the stat under the rules. */
+  weight: number;
+  /** count × weight, rounded to 2 decimals. */
+  points: number;
+}
+
+/**
+ * Where a stat line's fantasy points came from: one item per scored stat the player actually has
+ * (non-zero count), in scoring-list order. `total` equals fantasyPoints(line, rules).
+ */
+export function pointsBreakdown(line: StatLine, rules: ScoringRules): { items: PointsBreakdownItem[]; total: number } {
+  const items: PointsBreakdownItem[] = [];
+  for (const stat of Object.keys(SCORABLE_STATS) as ScorableStat[]) {
+    const weight = rules[stat];
+    const count = line[stat] ?? 0;
+    if (!weight || !count) continue;
+    items.push({ stat, count, weight, points: Math.round(count * weight * 100) / 100 });
+  }
+  return { items, total: fantasyPoints(line, rules) };
+}

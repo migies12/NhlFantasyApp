@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { acceptInvite, createInvite, createLeague, finalizeDueWeeks, getMatchup, getScoreboard, updateLeagueSettings, updateScoring, type RosterSlots } from "./index";
+import { acceptInvite, createInvite, createLeague, finalizeDueWeeks, getMatchup, getScoreboard, playerDayPoints, updateLeagueSettings, updateScoring, type RosterSlots } from "./index";
 
 // A one-week league: Mon 2026-11-30 .. Sun 2026-12-06, games on Tue and Thu.
 const slots: RosterSlots = { C: 1, LW: 0, RW: 0, D: 0, UTIL: 0, G: 1, BN: 1, IR: 0 };
@@ -72,6 +72,19 @@ describe("weekly scoring (PGlite)", () => {
     // Pal: C 1 goal = 2, G L + 3 - 2 = 1 -> 3
     expect(v.away?.total).toBe(3);
     expect(v.home?.gamesLeft).toBe(2); // Thursday: Mig's C and G both play
+  });
+
+  it("breaks a player's day into stat × points, matching the lineup total", async () => {
+    const g = await playerDayPoints(db, leagueId, "pal", 11, "2026-12-01");
+    expect(g.items).toEqual([
+      { stat: "wins", count: 1, weight: 3, points: 3 },
+      { stat: "saves", count: 30, weight: 0.1, points: 3 },
+      { stat: "goalsAgainst", count: 1, weight: -1, points: -1 },
+    ]);
+    expect(g.total).toBe(5);
+    expect(g.played).toBe(true);
+    expect((await playerDayPoints(db, leagueId, "mig", 10, "2026-12-02")).items).toEqual([]);
+    await expect(playerDayPoints(db, leagueId, "stranger", 10, "2026-12-01")).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("finalizes the week once it ends and every game is in", async () => {

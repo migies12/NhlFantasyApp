@@ -241,7 +241,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
               <h2 className="section-title">Last 5 games</h2>
               <Link href={tabHref("log")} className="text-sm text-[var(--blue)] hover:underline" scroll={false}>Full game log →</Link>
             </div>
-            {gameRows.length ? <StatLinesTable rows={gameRows.slice(0, 5)} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--ink-2)]">No games yet this season.</p>}
+            {gameRows.length ? <StatLinesTable rows={gameRows.slice(0, 5)} goalie={isGoalie} kind="game" playerName={fullName} /> : <p className="panel text-sm text-[var(--ink-2)]">No games yet this season.</p>}
           </section>
           <section>
             <h2 className="section-title mb-3">{isGoalie ? "Save percentage, rolling 10 games" : "Points per game, rolling 10 games"}</h2>
@@ -288,7 +288,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
       {tab === "log" && (
         <section>
           <h2 className="section-title mb-3">Game log, {seasonLabel(season)}</h2>
-          {gameRows.length ? <StatLinesTable rows={gameRows} goalie={isGoalie} kind="game" /> : <p className="panel text-sm text-[var(--ink-2)]">No games in {seasonLabel(season)}.</p>}
+          {gameRows.length ? <StatLinesTable rows={gameRows} goalie={isGoalie} kind="game" playerName={fullName} /> : <p className="panel text-sm text-[var(--ink-2)]">No games in {seasonLabel(season)}.</p>}
         </section>
       )}
 
