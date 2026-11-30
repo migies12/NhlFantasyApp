@@ -113,12 +113,13 @@ Ask Mig first: the restart means about a minute of downtime for friends using th
 `.github/workflows/ci.yml` runs install, typecheck, tests and the web build on pushes to `main` and on pull requests.
 It starts working once the repository is on GitHub.
 
-## Hosting (Oracle Cloud, in progress)
+## Hosting (Oracle Cloud)
 
-The plan is one Oracle Cloud Always Free server (Ampere ARM, Toronto) running everything in Docker Compose:
-Postgres, the site, the sandbox, the live watcher, the reserved ngrok link, nightly backups and the morning
-`pnpm ingest daily`. Signup steps, the move from the Mac and everyday commands are in [deploy/README.md](../deploy/README.md).
-Until the move happens, the Mac setup above is still live.
+Since 2026-11-30 the live site runs on an Oracle Cloud Always Free server (Ampere ARM, Toronto;
+SSH as `ubuntu` with the key `~/.ssh/oracle-rinklab.key` on Mig's Mac) in Docker Compose: Postgres, the site, the sandbox,
+the live watcher (also keeping `nhl_sandbox` live), the reserved ngrok link, nightly backups and the morning
+`pnpm ingest daily`. Deploy with `bash ~/rinklab/deploy/deploy.sh` on the server. Setup, everyday commands and the
+fallback are in [deploy/README.md](../deploy/README.md). The Mac sections above now describe development and the fallback.
 
 ## Sandbox (dev mode with fake leagues)
 
