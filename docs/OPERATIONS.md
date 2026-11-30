@@ -49,6 +49,11 @@ The live watcher keeps today's games current so fantasy matchups move during NHL
 - When no game is on and the last full refresh is 12 hours old, it refreshes standings, rosters and player bios,
   PP/PK units, starting goalies and this season's NHL totals (job `watcher:daily` in `ingest_runs`). Standings
   also refresh after every final.
+- Every 15 minutes (and when it starts) it replaces the injury report (`player_injuries`, job `watcher:injuries`)
+  from ESPN's public NHL injuries feed: one request for the whole league. The NHL API has no injury feed. Reports
+  are matched to NHL players by name and team; anyone we've never stored (long-term IR players aren't on the
+  NHL's "current" rosters) is found with the NHL player search and added. `pnpm ingest injuries` runs it by hand
+  and prints any names it couldn't match. An empty feed (an ESPN outage) keeps the last report.
 - Matchup, scoreboard and league home pages refresh themselves every 30 seconds while games are on and say
   "Live, updated just now". If the watcher stops, they say when scores were last updated instead.
 

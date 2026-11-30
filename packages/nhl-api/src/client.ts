@@ -1,6 +1,8 @@
 import type {
   BoxscoreResponse,
   PlayByPlayResponse,
+  PlayerLanding,
+  PlayerSearchResult,
   RosterResponse,
   ScheduleResponse,
   ScoreResponse,
@@ -11,6 +13,7 @@ import type {
 
 export const WEB_API = "https://api-web.nhle.com/v1";
 export const STATS_API = "https://api.nhle.com/stats/rest/en";
+export const SEARCH_API = "https://search.d3.nhle.com/api/v1/search";
 export const HTML_REPORTS = "https://www.nhl.com/scores/htmlreports";
 
 export interface NhlClientOptions {
@@ -107,6 +110,14 @@ export class NhlClient {
   }
   roster(teamAbbrev: string, season: SeasonId | "current" = "current") {
     return this.get<RosterResponse>(`${WEB_API}/roster/${teamAbbrev}/${season}`);
+  }
+  /** Player bio and current team (also covers players missing from "current" rosters, such as long-term IR). */
+  playerLanding(playerId: number) {
+    return this.get<PlayerLanding>(`${WEB_API}/player/${playerId}/landing`);
+  }
+  /** NHL.com player search by name (active players only by default). */
+  searchPlayers(q: string, active = true) {
+    return this.get<PlayerSearchResult[]>(`${SEARCH_API}/player?culture=en-us&limit=20&q=${encodeURIComponent(q)}${active ? "&active=true" : ""}`);
   }
   teamSeasonSchedule(teamAbbrev: string, season: SeasonId) {
     return this.get<{ games: ScheduleResponse["gameWeek"][number]["games"] }>(

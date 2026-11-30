@@ -217,3 +217,30 @@ export interface ShiftChartResponse {
   data: ShiftRow[];
   total: number;
 }
+
+/** api-web /player/{id}/landing: the bio fields we use. */
+export interface PlayerLanding {
+  playerId: number;
+  isActive?: boolean;
+  currentTeamId?: number;
+  currentTeamAbbrev?: string;
+  firstName: LocalizedString;
+  lastName: LocalizedString;
+  sweaterNumber?: number;
+  position: string;
+  headshot?: string;
+  heightInInches?: number;
+  weightInPounds?: number;
+  birthDate?: string;
+  birthCountry?: string;
+  shootsCatches?: string;
+}
+
+/** search.d3.nhle.com player search result (ids come back as strings). */
+export interface PlayerSearchResult {
+  playerId: string;
+  name: string;
+  positionCode?: string;
+  teamAbbrev?: string | null;
+  active?: boolean;
+}

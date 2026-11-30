@@ -88,6 +88,7 @@ are resized in the browser and stored in the `images` table, served from `/api/i
 | Raw | `raw_api_responses`, `ingest_runs` | Append only |
 | Facts | `teams`, `players`, `games`, `events`, `shifts`, `player_game_stats`, `game_starters`, `game_clock` | Mirror the NHL source, per game. During a game the live watcher rewrites its rows every minute; `processedAt` is set only by the final pass |
 | Derived | `player_game_onice`, `team_units` | Always recomputable from facts |
+| Reports | `player_injuries` | Current injury report from ESPN (IR, IR-LT, IR-NR, OUT, DTD, SUSP), replaced whole by every sync. Labels live in `@nhl/league/rules` (`injuryLabel`); the web app loads the report once per page (`app/template.tsx`) and `<InjuryTag playerId>` shows it in any player row |
 | Accounts | `users`, `sessions`, `accounts`, `verifications`, `user_profiles`, `images` | Owned by Better Auth and profiles |
 | Fantasy | `leagues`, `league_members`, `fantasy_teams`, `league_scoring_versions`, `league_invites`, `league_activity`, `drafts`, `draft_picks`, `roster_entries`, `player_waivers`, `waiver_claims` | New tables only; never change fact tables |
 

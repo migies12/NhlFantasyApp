@@ -1,7 +1,7 @@
 import { NhlClient, seasonForDate } from "@nhl/api";
 import { createDb } from "@nhl/db";
-import { CATCH_UP_EVERY_MS, dailyRefreshDue, easternDate, isInPlay, nextPollDelay } from "./live";
-import { addDays, backfillScoringPlays, catchUpGames, dailyRefresh, DAILY_EVERY_HOURS, lastDailyRefresh, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals } from "./jobs";
+import { CATCH_UP_EVERY_MS, INJURIES_EVERY_MS, dailyRefreshDue, easternDate, isInPlay, nextPollDelay } from "./live";
+import { addDays, backfillScoringPlays, catchUpGames, dailyRefresh, DAILY_EVERY_HOURS, lastDailyRefresh, liveCycle, processGame, processPendingGames, recordRun, syncConfirmedStarters, syncRosters, syncSchedule, syncSpecialTeams, syncStandings, syncSeasonTotals, syncInjuries } from "./jobs";
 
 const HELP = `Usage:
   pnpm ingest daily                 Sync last 3 days of schedule, standings, rosters; process finished games
@@ -13,8 +13,10 @@ const HELP = `Usage:
   pnpm ingest live [--once]         Live watcher: keeps today's games, scores and fantasy points current,
                                     every minute while games are on, then sleeps until the next puck drop.
                                     Also catches up missed finals (every 30 min) and, with no game on, refreshes
-                                    standings, rosters, units and season totals (every 12 h).
+                                    standings, rosters, units and season totals (every 12 h). Injury
+                                    report every 15 minutes.
                                     Leave it running next to the live server (see docs/OPERATIONS.md)
+  pnpm ingest injuries              Replace the injury report (IR, out, day to day, suspended) from ESPN
   pnpm ingest units [20262027]      Recompute PP1/PP2/PK1/PK2 from recent games
   pnpm ingest schedule [20262027]   Load the whole season's schedule, future games included (for fantasy weeks)
   pnpm ingest totals [from] [to]    Season totals for every player from the NHL stats API, for past seasons
@@ -38,6 +40,7 @@ async function main() {
         const scheduled = await syncSchedule(db, api, addDays(today, -3), addDays(today, 14));
         await syncStandings(db, api);
         await syncRosters(db, api);
+        await syncInjuries(db, api).catch((e) => console.error(`injuries failed: ${String(e)}`));
         const res = await processPendingGames(db, api);
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
@@ -47,6 +50,7 @@ async function main() {
     case "today":
       await recordRun(db, "today", async () => {
         const scheduled = await syncSchedule(db, api, addDays(today, -1), today);
+        await syncInjuries(db, api).catch((e) => console.error(`injuries failed: ${String(e)}`));
         const res = await processPendingGames(db, api);
         const starters = await syncConfirmedStarters(db, api, today);
         const units = await syncSpecialTeams(db, seasonForDate(new Date()));
@@ -60,8 +64,8 @@ async function main() {
       const extra = (process.env.LIVE_ALSO_DATABASE_URLS ?? "").split(",").map((u) => u.trim()).filter(Boolean);
       const cached = new NhlClient({ cache: true });
       const targets = [
-        { name: "", db, lastCatchUp: 0 },
-        ...extra.map((u) => ({ name: ` [${u.split("/").pop()}]`, db: createDb(u), lastCatchUp: 0 })),
+        { name: "", db, lastCatchUp: 0, lastInjuries: 0 },
+        ...extra.map((u) => ({ name: ` [${u.split("/").pop()}]`, db: createDb(u), lastCatchUp: 0, lastInjuries: 0 })),
       ];
       for (;;) {
         let wait = 60_000;
@@ -73,6 +77,15 @@ async function main() {
               const c = await catchUpGames(t.db, cached, easternDate(new Date()), () => {});
               t.lastCatchUp = Date.now();
               if (c.ok || c.failed) console.log(`${stamp()} ET${t.name}: catch-up processed ${c.ok} finished games${c.failed ? `, ${c.failed} failed` : ""}`);
+            }
+            // Injury report (one ESPN request): pre-game scratches and IR moves show up within 15 minutes.
+            if (Date.now() - t.lastInjuries >= INJURIES_EVERY_MS) {
+              t.lastInjuries = Date.now();
+              const inj = await recordRun(t.db, "watcher:injuries", () => syncInjuries(t.db, cached, () => {})).catch((e) => {
+                console.error(`${stamp()} ET${t.name}: injury report failed: ${String(e).slice(0, 300)}`);
+                return null;
+              });
+              if (inj && i === 0) console.log(`${stamp()} ET: injury report: ${inj.matched} players${inj.unmatched.length ? `, not matched: ${inj.unmatched.join(", ")}` : ""}`);
             }
             const r = await liveCycle(t.db, cached, new Date(), () => {});
             const now = new Date();
@@ -138,6 +151,11 @@ async function main() {
         return rows;
       });
       console.log(`${n} player-season lines loaded`);
+      break;
+    }
+    case "injuries": {
+      const r = await recordRun(db, "injuries", () => syncInjuries(db, api));
+      console.log(`${r.reports} reports, ${r.matched} matched to NHL players${r.unmatched.length ? `, not matched: ${r.unmatched.join(", ")}` : ""}`);
       break;
     }
     case "rosters":

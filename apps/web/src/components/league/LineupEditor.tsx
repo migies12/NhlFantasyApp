@@ -1,6 +1,6 @@
 "use client";
 import type { LineupView } from "@nhl/league";
-import { eligibleSlots, positionLabel, type RosterSlot } from "@nhl/league/rules";
+import { eligibleSlots, injuryLabel, isOut, positionLabel, type RosterSlot } from "@nhl/league/rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { TickNumber } from "@/components/LiveScores";
 import { Jersey } from "../Jersey";
 import { DropButton } from "./LeagueMoveButtons";
 import { btnCls, FormError, primaryBtnCls } from "../ui";
+import { InjuryTag, useInjuries } from "@/components/Injury";
 
 const ORDER: RosterSlot[] = ["C", "LW", "RW", "D", "UTIL", "G", "BN", "IR"];
 const SLOT_LABEL: Record<RosterSlot, string> = { C: "C", LW: "LW", RW: "RW", D: "D", UTIL: "UTIL", G: "G", BN: "BN", IR: "IR" };
@@ -128,6 +129,12 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
       return `Best lineup set for ${r.days.length} day${r.days.length === 1 ? "" : "s"}, through ${dayLabel(r.days.at(-1)!, view.today)}. Players with games start, best first; locked players weren't moved.`;
     });
 
+  // Injured or suspended players sitting in active slots score nothing: say so above the table.
+  const injuries = useInjuries();
+  const hurtStarters = view.editable
+    ? view.players.filter((p) => slots[p.playerId] !== "BN" && slots[p.playerId] !== "IR" && injuries[p.playerId] && isOut(injuries[p.playerId]!.status))
+    : [];
+
   const openRow = open != null ? view.players.find((p) => p.playerId === open) ?? null : null;
   const cols = 4 + (view.editable ? 1 : 0) + (canDrop ? 1 : 0);
   let group = "";
@@ -153,6 +160,16 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
       </div>
       {msg && <p className="text-sm text-[var(--ink-2)]" role="status">{msg}</p>}
       <FormError error={error} />
+      {hurtStarters.length > 0 && (
+        <p className="notice notice-warn">
+          <b className="font-semibold">
+            {hurtStarters.map((p, i) => (
+              <span key={p.playerId}>{i > 0 && (i === hurtStarters.length - 1 ? " and " : ", ")}{p.name} ({injuryLabel(injuries[p.playerId]!.status).text.toLowerCase()})</span>
+            ))}
+          </b>{" "}
+          {hurtStarters.length === 1 ? "is" : "are"} in your active lineup and won&apos;t score. Use Move to bench {hurtStarters.length === 1 ? "him" : "them"} or put {hurtStarters.length === 1 ? "him" : "them"} on IR.
+        </p>
+      )}
       <div className="table-wrap">
         <table className="stat-table rows-58">
           <thead>
@@ -181,7 +198,7 @@ export function LineupEditor({ view, basePath, canDrop, waiverDays, leagueId, da
                         <Link href={`/players/${p.playerId}`} className="player-cell">
                           <Jersey number={p.sweaterNumber} team={p.nhlTeam} />
                           <span className="min-w-0">
-                            <span className="player-name">{p.name}</span>
+                            <span className="player-name">{p.name}<InjuryTag playerId={p.playerId} /></span>
                             <span className="player-meta">
                               {positionLabel(p.position)}, {p.nhlTeam ?? "no team"}
                               <span className={`sm:hidden ${gameCls(p.game)} block !text-[13px]`}>{gameText(p.game)}</span>

@@ -2,11 +2,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NhlClient } from "@nhl/api";
-import { gameClock, games, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
+import { gameClock, games, playerInjuries, players, teams, playerCareer, playerGameLog, playerGameOnIce, playerGameStats, playerStrengthSplits, schema, skaterSeasonTable, teamSeasonTable } from "@nhl/db";
 import { and, eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { liveCycle, processGame, processPendingGames, syncConfirmedStarters, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
+import { liveCycle, processGame, processPendingGames, syncConfirmedStarters, syncInjuries, syncSeasonTotals, syncSchedule, syncSpecialTeams } from "./jobs";
 
 const GAME = 2026020100;
 const HOME = { id: 10, abbrev: "HOM", placeName: { default: "Home" }, commonName: { default: "Hawks" }, score: 1 };
@@ -214,5 +214,44 @@ describe("live watcher (in-memory Postgres)", () => {
     expect(r).toMatchObject({ live: 0, finished: 1 });
     const [g] = await db.select().from(games).where(eq(games.id, LIVE));
     expect(g?.processedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("injury report (in-memory Postgres)", () => {
+  const report = (name: string, team: string, status = "Injured Reserve", type = "INJURY_STATUS_IR") => ({
+    status, date: "2026-11-28T20:09Z", shortComment: `${name} is hurt.`, type: { name: type },
+    details: { fantasyStatus: { abbreviation: type === "INJURY_STATUS_IR" ? "IR" : "Day-To-Day" }, type: "Lower Body", returnDate: "2026-12-06" },
+    athlete: { displayName: name, firstName: name.split(" ")[0], lastName: name.split(" ")[1], position: { abbreviation: "C" }, team: { abbreviation: team } },
+  });
+  let feed: unknown;
+  const espn = new NhlClient({ fetchImpl: (async (url: string) => {
+    if (url.includes("/search/player")) return new Response(JSON.stringify(url.includes("Missing") ? [{ playerId: "9003", name: "Missing Skater", positionCode: "C", teamAbbrev: "TBL" }] : []));
+    if (url.endsWith("/player/9003/landing")) return new Response(JSON.stringify({ playerId: 9003, firstName: { default: "Missing" }, lastName: { default: "Skater" }, position: "C", currentTeamId: 99 }));
+    return new Response(JSON.stringify(feed));
+  }) as unknown as typeof fetch, minIntervalMs: 0 });
+
+  it("replaces the report with the current one, matched by name and team", async () => {
+    await db.insert(teams).values({ id: 99, abbrev: "TBL", name: "Tampa Bay Lightning" }).onConflictDoNothing();
+    await db.insert(players).values([
+      { id: 9001, firstName: "Nikita", lastName: "Kucherov", position: "R", currentTeamId: 99 },
+      { id: 9002, firstName: "Brayden", lastName: "Point", position: "C", currentTeamId: 99 },
+    ]).onConflictDoNothing();
+    feed = { injuries: [{ injuries: [report("Nikita Kucherov", "TB"), report("Brayden Point", "TB", "Day-To-Day", "INJURY_STATUS_DAYTODAY"), report("Ghost Player", "TB"), report("Missing Skater", "TB")] }] };
+    const r = await syncInjuries(db, espn, () => {});
+    expect(r).toMatchObject({ reports: 4, matched: 3, added: 1, unmatched: ["Ghost Player (TBL)"] });
+    const rows = await db.select().from(playerInjuries);
+    expect(rows.map((x) => [x.playerId, x.status, x.injury, x.returnDate]).sort()).toEqual([[9001, "IR", "Lower body", "2026-12-06"], [9002, "DTD", "Lower body", "2026-12-06"], [9003, "IR", "Lower body", "2026-12-06"]]);
+    // A player the NHL search found is stored, so the next sync matches him without looking him up.
+    expect((await db.select().from(players).where(eq(players.id, 9003)))[0]).toMatchObject({ lastName: "Skater", currentTeamId: 99 });
+
+    // Point recovered: he drops out of the next report.
+    feed = { injuries: [{ injuries: [report("Nikita Kucherov", "TB")] }] };
+    await syncInjuries(db, espn, () => {});
+    expect((await db.select().from(playerInjuries)).map((x) => x.playerId)).toEqual([9001]);
+
+    // An empty feed (an outage) keeps the last report.
+    feed = { injuries: [] };
+    await syncInjuries(db, espn, () => {});
+    expect(await db.select().from(playerInjuries)).toHaveLength(1);
   });
 });

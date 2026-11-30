@@ -16,3 +16,4 @@ export * from "./planner";
 export * from "./trades";
 export * from "./projection";
 export * from "./liveGame";
+export * from "./injuries";

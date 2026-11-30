@@ -8,6 +8,7 @@ import { fmt, fmtPct, pct, per60, toi } from "@/lib/format";
 import { useScoringRules } from "@/lib/scoring";
 import { useRouter } from "next/navigation";
 import { PlayerHeadshot, POSITION_OPTIONS, PositionBadge, TeamLogo, UNIT_HELP, UnitBadges } from "./Badges";
+import { InjuryTag } from "@/components/Injury";
 
 export interface SkaterRow {
   playerId: number;
@@ -290,6 +291,7 @@ export function SkaterExplorer({ rows, goaliesHref, initialPos = "all", playing,
                     <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
                       <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
                       <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                      <InjuryTag playerId={r.playerId} className="!ml-0" />
                     </Link>
                   )}
                 </td>

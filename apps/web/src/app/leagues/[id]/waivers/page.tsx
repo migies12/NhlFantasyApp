@@ -1,5 +1,6 @@
 import { isLeagueError, positionLabel, waiverOverview } from "@nhl/league";
 import Link from "next/link";
+import { InjuryTag } from "@/components/Injury";
 import { notFound } from "next/navigation";
 import { CancelClaimButton } from "@/components/league/LeagueMoveButtons";
 import { cardCls } from "@/components/ui";
@@ -38,7 +39,7 @@ export default async function WaiversPage({ params }: { params: Promise<{ id: st
           <h2 className="section-title mb-2">On waivers now</h2>
           {o.open.length === 0 ? <p className="text-sm text-[var(--ink-2)]">Nobody.</p> : (
             <ul className="space-y-1 text-sm">
-              {o.open.map((w) => <li key={w.playerId}>{w.name} <span className="text-[var(--ink-2)]">({positionLabel(w.position)}, {w.team ?? "–"}) clears {when(w.clearsAt)}</span></li>)}
+              {o.open.map((w) => <li key={w.playerId}>{w.name}<InjuryTag playerId={w.playerId} /> <span className="text-[var(--ink-2)]">({positionLabel(w.position)}, {w.team ?? "–"}) clears {when(w.clearsAt)}</span></li>)}
             </ul>
           )}
         </section>

@@ -8,6 +8,7 @@ import { useScoringRules } from "@/lib/scoring";
 import { useRouter } from "next/navigation";
 import { PlayerHeadshot, POSITION_OPTIONS, TeamLogo } from "./Badges";
 import { GameCell, type PlayingMap } from "./SkaterExplorer";
+import { InjuryTag } from "@/components/Injury";
 
 export interface GoalieRow {
   playerId: number;
@@ -149,6 +150,7 @@ export function GoalieExplorer({ rows, skatersHref, filters, playing, onlyIds, s
                     <Link href={`/players/${r.playerId}`} className="group flex items-center gap-3">
                       <PlayerHeadshot src={r.headshotUrl} name={r.name} size={40} />
                       <span className="font-semibold group-hover:text-[var(--blue)] group-hover:underline">{r.name}</span>
+                      <InjuryTag playerId={r.playerId} className="!ml-0" />
                     </Link>
                   )}
                 </td>
