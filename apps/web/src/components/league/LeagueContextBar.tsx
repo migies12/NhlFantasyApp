@@ -13,11 +13,11 @@ export type LeagueContext = {
 /**
  * Slim "you're in this league" bar shown on pages outside the league (a player page, the Players or Teams
  * section…) so the league and My team are one click away until the person leaves the league.
- * League pages have their own full header, so it hides there.
+ * League pages have their own full header, and My Teams lists every league, so it hides there.
  */
 export function LeagueContextBar({ league }: { league: LeagueContext }) {
   const path = usePathname();
-  if (path === `/leagues/${league.id}` || path.startsWith(`/leagues/${league.id}/`)) return null;
+  if (path === "/leagues" || path === `/leagues/${league.id}` || path.startsWith(`/leagues/${league.id}/`)) return null;
   const base = `/leagues/${league.id}`;
   const links = [
     ...(league.myTeam ? [{ href: `${base}/teams/${league.myTeam.id}`, label: "My team" }] : []),
